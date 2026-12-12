@@ -1,0 +1,59 @@
+[
+  {
+    "title": "Refund packing checklist",
+    "create_time": 1764788400.125,
+    "update_time": 1764788490,
+    "current_node": "answer",
+    "conversation_id": "qa-refund",
+    "id": "legacy-refund-id",
+    "mapping": {
+      "root": {"parent": null, "message": null},
+      "system": {
+        "parent": "root",
+        "message": {"author": {"role": "system"}, "content": {"content_type": "text", "parts": ["system fixture"]}}
+      },
+      "question": {
+        "parent": "system",
+        "message": {
+          "author": {"role": "user"},
+          "create_time": 1764788401.125,
+          "content": {"content_type": "text", "parts": ["What should I keep for a return?"]},
+          "recipient": "all"
+        }
+      },
+      "alternate": {
+        "parent": "question",
+        "message": {"author": {"role": "assistant"}, "content": {"content_type": "text", "parts": ["obsolete answer text"]}}
+      },
+      "analysis": {
+        "parent": "question",
+        "message": {"author": {"role": "assistant"}, "channel": "analysis", "content": {"content_type": "text", "parts": ["analysis fixture"]}}
+      },
+      "tool_call": {
+        "parent": "analysis",
+        "message": {"author": {"role": "assistant"}, "recipient": "search", "content": {"content_type": "text", "parts": ["tool call fixture"]}}
+      },
+      "hidden": {
+        "parent": "tool_call",
+        "message": {
+          "author": {"role": "assistant"},
+          "metadata": {"is_visually_hidden_from_conversation": true},
+          "content": {"content_type": "text", "parts": ["hidden setup fixture"]}
+        }
+      },
+      "answer": {
+        "parent": "hidden",
+        "message": {
+          "author": {"role": "assistant"},
+          "create_time": 1764788488.5,
+          "content": {
+            "content_type": "multimodal_text",
+            "parts": ["Keep the original receipt.", {"content_type": "image_asset_pointer", "asset_pointer": "file-service://sample"}, "The return window is 30 days."]
+          },
+          "channel": "final",
+          "recipient": "all"
+        }
+      }
+    }
+  }
+]

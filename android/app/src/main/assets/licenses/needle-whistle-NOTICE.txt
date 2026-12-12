@@ -1,0 +1,12 @@
+Needle runtime and Whistle, Cactus Compute. Apache License 2.0.
+Runtime: Cactus-Compute/needle3, revision 2ae11323dc000f5e70c49f7403efa6af12ba9e67.
+Whistle weights are downloaded separately from Cactus-Compute/whistle,
+revision b358ddadd89b7a713b5aa131f23032d3cca1b251.
+Sources: https://github.com/cactus-compute/needle
+https://huggingface.co/Cactus-Compute/whistle
+The accompanying needle-whistle-LICENSE.txt contains the license terms.
+
+This application bundles the pinned Whistle model in the APK. The model is
+copied to app-private storage on first use and verified against its pinned
+SHA-256 digest before the Needle runtime can load it. Whisper remains an
+optional user initiated download and is not bundled.

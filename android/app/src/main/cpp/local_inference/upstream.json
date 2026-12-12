@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/ggml-org/llama.cpp",
+  "commit": "8642541b255bfb5dc39cd351a178be09013a55d6",
+  "source_archive_url": "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/8642541b255bfb5dc39cd351a178be09013a55d6",
+  "archive_bytes": 38685236,
+  "archive_sha256": "1688a167a8edd9499cdd0c19b8bd044f0fa184b466981977bbf2222d884953a4",
+  "extracted_regular_files": 3942,
+  "license": "MIT",
+  "license_sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+  "retrieved_epoch": 1793208051.374974,
+  "links_devices_rejected": true,
+  "remote_code_executed": false,
+  "build_configured": false,
+  "compiled": false,
+  "model_downloaded": false,
+  "device_modified": false,
+  "source_manifest_sha256": "80cca61c8a448ff0771082768882b18aa4ad7016ee1cb9a552f40e1f44d60d39"
+}

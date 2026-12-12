@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Android's network security config cannot express CIDR ranges, so there is
+      no way to say "cleartext to RFC 1918 only" here.
+
+      The real gate is the shared CleartextPolicy in commonMain, which
+      AssistantEngine consults before every request: https:// to anywhere,
+      http:// only to loopback, 10.x, 192.168.x, 172.16-31.x, 169.254.x or
+      *.local. A public http:// endpoint is refused before the API key is ever
+      put on the wire.
+
+      That policy needs this file to permit cleartext at the platform level for
+      the self-hosted-LAN-server case to work at all. If you tighten this file,
+      keep CleartextPolicy in sync or LAN endpoints will break silently.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

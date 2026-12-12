@@ -1,0 +1,2608 @@
+<!doctype html>
+<html lang="en" data-char="meow">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Living Face</title>
+<!-- Toto and Meowmba living face, v1. The host API is window.LivingFace; see LIVING_FACE.md. -->
+<style>
+/* The face on its own: no controls, nothing but the glass. For an app that puts it on the robot's phone. */
+:root { color-scheme: dark; --night: #02070a; --mood: #7dffcf; }
+:root[data-char="toto"] { --night: #070302; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--night); }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: background-color 0.5s; }
+#app { position: relative; height: 100%; overflow: hidden; }
+#phone { position: absolute; inset: 0; }
+#stage { position: absolute; inset: 0; overflow: hidden; background: var(--night); touch-action: none; -webkit-tap-highlight-color: transparent; }
+#glass { position: absolute; inset: 0; pointer-events: none; }
+#glass canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#sheen {
+  position: absolute; inset: 0 -30%; will-change: transform;
+  background: linear-gradient(141deg, rgba(255, 255, 255, 0) 2%, rgba(255, 255, 255, 0.042) 25.5%, rgba(255, 255, 255, 0.01) 30%, rgba(255, 255, 255, 0.028) 35%, rgba(255, 255, 255, 0) 39%);
+}
+#stage::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 70px 18px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.30) 0%, transparent 12%, transparent 84%, rgba(0, 0, 0, 0.32) 100%);
+}
+#hud, #hint, #panel, #intro { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app" class="embed" data-char="meow">
+  <section id="intro" aria-labelledby="introTitle">
+    <button type="button" id="btnCloseIntro" class="icon" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+    <h1 id="introTitle">Toto, Meowmba and friends</h1>
+    <p class="lede">Seven faces made of light, with real depth behind the glass. The robot does the driving. The face turns, nods and tilts as it looks about, and gives the robot its feelings.</p>
+    <h2>Things to try</h2>
+    <ul id="tryList">
+      <li><b>Meet all seven.</b> Meowmba the cat, Toto, Pip the puppy, Clover the rabbit, Hoot the owl, Cinder the dragon and Zib the visitor take turns. Tap ‹ or › to change, or tap the name to keep the one you have.</li>
+      <li><b>Stroke the face.</b> It closes its eyes, purrs, and remembers you were kind.</li>
+      <li><b>Boop the nose.</b> Three in a row tickles.</li>
+      <li><b>Hold a finger still on the glass.</b> It goes cross-eyed looking at your finger, then warms to the company.</li>
+      <li><b>Tap the glass.</b> Once gets its attention. Keep going and it gets cross.</li>
+      <li><b>Poke an eye.</b> It flinches, then gets angry, then gets hurt. Stroking mends it.</li>
+      <li><b>Flick an ear.</b> It springs back.</li>
+      <li><b>Do nothing.</b> The mood drifts by itself: playful, zoomies, worn out, asleep.</li>
+      <li><b>Drive the robot.</b> The face looks into each turn: its eyes go first and its head follows, so the near side swings round and the layers slide past each other. It gets dizzy from spinning, hates being picked up, and catches the zoomies when the robot tears about.</li>
+    </ul>
+    <p class="fine">The robot here is simulated. The face only reads its motion and never sends it a command. Everything is drawn as flat 2D shapes at different depths, so it can move into the app's own canvas.</p>
+  </section>
+
+  <main id="phone">
+    <div id="stage" role="img" aria-label="A face made of light behind the glass. Touch it to play.">
+      <div id="glass">
+        <canvas id="face"></canvas>
+        <canvas id="fg"></canvas>
+        <div id="sheen"></div>
+      </div>
+    </div>
+    <div id="hud">
+      <div id="bar">
+        <div id="who" role="group" aria-label="Character">
+          <button type="button" id="btnPrev" class="step" aria-label="Previous face">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"></path></svg>
+          </button>
+          <button type="button" id="btnName" aria-pressed="true" aria-label="Meowmba"><span id="whoName">Meowmba</span></button>
+          <button type="button" id="btnNext" class="step" aria-label="Next face">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+        <div id="tools">
+          <button type="button" id="btnSound" class="icon" aria-pressed="false" aria-label="Sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"></path><path class="wave" d="M15.5 9a4 4 0 0 1 0 6"></path><path class="wave" d="M18 6.5a7.5 7.5 0 0 1 0 11"></path><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5"></path></svg>
+          </button>
+          <button type="button" id="btnHelp" class="icon" aria-expanded="false" aria-controls="intro" aria-label="Things to try">?</button>
+          <button type="button" id="btnHide" class="icon" aria-pressed="false" aria-label="Hide controls">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+        </div>
+      </div>
+      <p id="caption"><span id="capDot"></span><span id="capText">Excited · saying hello</span></p>
+    </div>
+    <p id="hint" class="show">Stroke its face</p>
+  </main>
+
+  <section id="panel" aria-label="Controls">
+    <div id="deck">
+      <div id="secFeel">
+        <h2 class="eyebrow">Feelings</h2>
+        <div id="feelings" role="group" aria-label="Feelings">
+          <button type="button" class="chip" id="emoAuto" data-emo="auto" aria-pressed="true">Auto</button>
+          <button type="button" class="chip" id="emoCurious" data-emo="curious" aria-pressed="false">Curious</button>
+          <button type="button" class="chip" id="emoLove" data-emo="love" aria-pressed="false">Love</button>
+          <button type="button" class="chip" id="emoHappy" data-emo="happy" aria-pressed="false">Happy</button>
+          <button type="button" class="chip" id="emoExcited" data-emo="excited" aria-pressed="false">Excited</button>
+          <button type="button" class="chip" id="emoZoomies" data-emo="zoomies" aria-pressed="false">Zoomies</button>
+          <button type="button" class="chip" id="emoTired" data-emo="tired" aria-pressed="false">Tired</button>
+          <button type="button" class="chip" id="emoSad" data-emo="sad" aria-pressed="false">Sad</button>
+          <button type="button" class="chip" id="emoScared" data-emo="scared" aria-pressed="false">Scared</button>
+          <button type="button" class="chip" id="emoAngry" data-emo="angry" aria-pressed="false">Angry</button>
+        </div>
+      </div>
+      <div id="secRobot">
+        <h2 class="eyebrow">Robot <span>· simulated</span></h2>
+        <div id="robot">
+          <div id="joy" role="application" tabindex="0" aria-label="Robot stick. Drag it, or use the arrow keys, to drive the robot."><div id="joyKnob"></div></div>
+          <div id="moves">
+            <button type="button" id="mvSpin" data-robot="spin">Spin</button>
+            <button type="button" id="mvBump" data-robot="bump">Bump</button>
+            <button type="button" id="mvLift" data-robot="lift">Lift</button>
+            <button type="button" id="mvShake" data-robot="shake">Shake</button>
+            <button type="button" id="mvZoom" data-robot="zoomies">Zoomies</button>
+            <button type="button" id="mvWander" data-robot="wander" aria-pressed="false">Wander</button>
+          </div>
+          <canvas id="mini" width="144" height="144" aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </div>
+    <div id="tabs" role="group" aria-label="Controls">
+      <button type="button" id="tabFeel" aria-expanded="false" aria-controls="secFeel">Feelings</button>
+      <button type="button" id="tabRobot" aria-expanded="false" aria-controls="secRobot">Robot</button>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+"use strict";
+/* ---------- core: math, characters, feelings, poses, view ---------- */
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const damp = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt);
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const pick = (a) => a[(Math.random() * a.length) | 0];
+const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const hash01 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+class Spr {
+  constructor(x = 0, w = 8, z = 0.6) { this.x = x; this.v = 0; this.t = x; this.w = w; this.z = z; }
+  step(dt, f = 0) {
+    const a = -this.w * this.w * (this.x - this.t) - 2 * this.z * this.w * this.v + f;
+    this.v += a * dt; this.x += this.v * dt; return this.x;
+  }
+  snap(x) { this.x = x; this.t = x; this.v = 0; }
+}
+
+/* ---------- characters: temperament and manner. What each one looks like lives in face.js ----------
+   fearK/angerK scale how hard a fright or an insult lands, the Taus how long it lasts. headK is how much of a look the head
+   takes on (an owl's eyes are fixed, so its whole head turns), tiltK how far it cocks its head when puzzled. bold ones get
+   cross, not scared, when handled; dizzyFun ones enjoy a spin. voice and wave shape its sounds. */
+const CHAR_IDS = ['meow', 'toto', 'pip', 'clover', 'hoot', 'cinder', 'zib'];
+const CHARS = {
+  meow: { label: 'Meowmba', kind: 'cat', fearK: 1.0, angerK: 0.8, fearTau: 7, angerTau: 8, stamina: 1, play: 1 },
+  toto: { label: 'Toto', kind: 'droid', fearK: 0.6, angerK: 1.25, fearTau: 4.5, angerTau: 11, stamina: 1.3, play: 0.7, bold: 1, dizzyFun: 1, smirk: 1, browK: 1.3, voice: 0.75, wave: 'square', growl: 130, purrHz: 55, purrVol: 0.25,
+    sleepWord: 'recharging', huffOpen: 0.2, pokeSad: 6, pokeWhy: 'stop poking the lens', earWhy: 'unhand the ear', petWhy: 'a proper polish', holdWhy: 'a steady hand on the glass', liftWhy: 'put me down', heart: [255, 106, 120], moteFlicker: 1 },
+  pip: { label: 'Pip', kind: 'puppy', fearK: 0.8, angerK: 0.5, fearTau: 5, angerTau: 5, stamina: 1.2, play: 1.6, dizzyFun: 1, headK: 1.1, tiltK: 1.5, voice: 1.15, purrHz: 0, purrVol: 0,
+    sleepWord: 'chasing rabbits', pokeSad: 3.4, pokeWhy: 'that was not nice', earWhy: 'not the ears', petWhy: 'a good scratch behind the ears', holdWhy: 'staying close to you' },
+  clover: { label: 'Clover', kind: 'bunny', fearK: 1.5, angerK: 0.6, fearTau: 9, angerTau: 6, stamina: 0.9, play: 1.1, voice: 1.4, purrHz: 0, purrVol: 0,
+    sleepWord: 'dreaming of clover', pokeSad: 3, pokeWhy: 'too rough', earWhy: 'mind the ears', petWhy: 'gentle strokes', holdWhy: 'a calm hand nearby' },
+  hoot: { label: 'Hoot', kind: 'owl', fearK: 0.7, angerK: 0.9, fearTau: 6, angerTau: 9, stamina: 0.8, play: 0.5, headK: 1.45, tiltK: 2.0, browK: 1.15, voice: 0.6, growl: 110, purrHz: 0, purrVol: 0,
+    sleepWord: 'roosting', pokeSad: 5, pokeWhy: 'kindly keep your fingers to yourself', earWhy: 'those are not handles', petWhy: 'having its feathers smoothed', holdWhy: 'studying your fingertip' },
+  cinder: { label: 'Cinder', kind: 'dragon', fearK: 0.5, angerK: 1.4, fearTau: 4, angerTau: 10, stamina: 1.2, play: 0.9, bold: 1, smoke: 1, browK: 1.2, voice: 0.55, wave: 'sawtooth', growl: 80, purrHz: 38, purrVol: 0.3,
+    sleepWord: 'banked for the night', huffOpen: 0.35, pokeSad: 7, pokeWhy: 'you are playing with fire', earWhy: 'hands off the horns', petWhy: 'a scratch under the chin', holdWhy: 'warming to you', liftWhy: 'put me down', heart: [255, 138, 76] },
+  zib: { label: 'Zib', kind: 'visitor', fearK: 1.1, angerK: 0.6, fearTau: 6, angerTau: 6, stamina: 1.1, play: 1.2, dizzyFun: 1, tiltK: 1.4, voice: 1.7, wave: 'triangle', purrHz: 90, purrVol: 0.12,
+    sleepWord: 'on standby', huffOpen: 0.3, pokeSad: 4, pokeWhy: 'sensor jabbed, again', earWhy: 'antenna interference', petWhy: 'a friendly signal', holdWhy: 'making contact', heart: [214, 140, 255], moteFlicker: 1 },
+};
+for (const id of CHAR_IDS) CHARS[id] = Object.assign({ headK: 1, tiltK: 1, browK: 1, voice: 1, wave: 'sine', growl: 95, purrHz: 27, purrVol: 0.5, sleepWord: 'dreaming', huffOpen: 0.5,
+  pokeSad: 4.2, pokeWhy: 'poked in the eye, again', earWhy: 'leave the ears alone', petWhy: 'being petted', holdWhy: 'your finger keeping it company', liftWhy: 'being picked up', heart: [255, 120, 180] }, CHARS[id]);
+
+const EMOS = ['neutral', 'curious', 'love', 'angry', 'excited', 'scared', 'tired', 'happy', 'sad', 'zoomies', 'sleep'];
+const EMO_LABEL = { neutral: 'Calm', curious: 'Curious', love: 'Love', angry: 'Angry', excited: 'Excited', scared: 'Scared', tired: 'Tired', happy: 'Happy', sad: 'Sad', zoomies: 'Zoomies', sleep: 'Asleep' };
+
+/* One pose per feeling. The face is always a weighted blend of these, so it never snaps.
+   Lids: lidU/lidL 1 = fully open, 0 = shut. meet is how they close: + into a happy arch, - into a low sleepy curve.
+   slant: + pulls the inner corners down (anger), - lifts them (worry, sorrow).
+   lean: + presses toward the glass, - shrinks back from it. */
+const NEUTRAL = {
+  lidU: 1, lidL: 1, meet: 0, slant: 0, eyeS: 1, pupil: 0.5, irisS: 1, heart: 0, star: 0, sparkle: 0, wet: 0, glow: 0.35,
+  browH: 0, browA: 0, browC: 0, smile: 0.22, mOpen: 0, mWide: 1, pucker: 0, tongue: 0, teeth: 0, wob: 0, blush: 0.06,
+  earF: 0.3, earO: 0, earD: 0, tilt: 0, look: 0, lean: 0, sq: 0, tremble: 0, bounce: 0, bounceHz: 2.4, breathHz: 0.25, breathAmp: 1,
+  blink: 15, follow: 0.35, sacc: 1,
+};
+const POSE_KEYS = Object.keys(NEUTRAL);
+const mk = (o) => Object.assign({}, NEUTRAL, o);
+const POSES = {
+  neutral: mk({}),
+  curious: mk({ lidU: 1.12, eyeS: 1.05, pupil: 0.86, browH: 0.55, browA: -0.1, smile: 0.1, mOpen: 0.12, pucker: 0.55, earF: 1, lean: 0.45, breathHz: 0.4, blink: 8, follow: 0.7, sacc: 1.6, glow: 0.5 }),
+  love: mk({ lidU: 0.66, lidL: 0.5, meet: 0.25, slant: -0.12, pupil: 0.95, heart: 1, blush: 1, smile: 0.85, mOpen: 0.05, browH: 0.2, browA: -0.25, browC: 0.5, earF: 0.1, earO: 0.3, lean: 0.4, breathHz: 0.2, breathAmp: 1.3, blink: 9, follow: 0.5, glow: 0.7 }),
+  angry: mk({ lidU: 0.70, lidL: 0.72, slant: 1, eyeS: 0.97, pupil: 0.08, browH: -0.9, browA: 1, browC: -0.2, smile: -0.85, mOpen: 0.34, teeth: 1, mWide: 1.1, earF: -0.5, earO: 1, look: 0.12, lean: 0.35, tremble: 0.6, breathHz: 0.55, blink: 5, follow: 0.5, sacc: 0.3, glow: 0.9 }),
+  excited: mk({ lidU: 1.2, lidL: 0.9, eyeS: 1.08, pupil: 0.9, sparkle: 1, star: 1, browH: 0.7, browC: 0.4, smile: 1, mOpen: 0.6, tongue: 0.25, blush: 0.45, earF: 1, lean: 0.3, bounce: 1, bounceHz: 3.2, breathHz: 0.7, blink: 20, follow: 0.5, glow: 0.8 }),
+  scared: mk({ lidU: 1.3, lidL: 1.15, slant: -0.5, eyeS: 1.12, pupil: 0.2, irisS: 0.72, browH: 0.65, browA: -1, smile: -0.5, mOpen: 0.42, pucker: 0.5, wob: 1, earF: -1, earO: 0.8, lean: -0.9, sq: -0.05, tremble: 1, breathHz: 1.1, breathAmp: 0.6, blink: 3, follow: 0.2, sacc: 2.2, glow: 0.4 }),
+  tired: mk({ lidU: 0.36, lidL: 0.85, meet: -0.35, slant: -0.2, pupil: 0.5, browH: -0.3, browA: -0.3, smile: -0.26, mWide: 0.88, earF: -0.2, earO: 0.5, earD: 1, look: 0.3, lean: -0.1, sq: -0.03, breathHz: 0.15, breathAmp: 1.5, blink: 10, follow: 0.15, sacc: 0.3, glow: 0.12 }),
+  happy: mk({ lidU: 1.0, lidL: 0.5, meet: 0.2, slant: -0.08, pupil: 0.62, browH: 0.3, browC: 0.5, smile: 1, mOpen: 0.24, blush: 0.6, earF: 0.6, lean: 0.12, bounce: 0.45, bounceHz: 1.3, breathHz: 0.3, blink: 14, follow: 0.4, glow: 0.6 }),
+  sad: mk({ lidU: 0.6, lidL: 1, slant: -1, pupil: 0.64, wet: 1, browH: 0.25, browA: -1, smile: -1, mOpen: 0, wob: 0.8, earF: -0.3, earO: 0.6, earD: 1, look: 0.5, tilt: 0.07, lean: -0.3, sq: -0.03, breathHz: 0.18, breathAmp: 1.2, blink: 8, follow: 0.15, sacc: 0.4, glow: 0.15 }),
+  zoomies: mk({ lidU: 1.3, lidL: 1.05, eyeS: 1.12, pupil: 1, browH: 0.55, browC: 0.3, smile: 0.8, mOpen: 0.5, tongue: 0.35, wob: 0.7, earF: -0.8, earO: 0.3, lean: 0.2, tremble: 0.35, bounce: 0.7, bounceHz: 4.6, breathHz: 1.2, blink: 6, follow: 0.3, sacc: 2.6, glow: 0.9 }),
+  sleep: mk({ lidU: 0, lidL: 0, meet: -0.6, smile: 0.25, pupil: 0.4, browH: -0.15, earF: -0.1, earO: 0.4, earD: 1, look: 0.2, lean: -0.15, sq: -0.04, breathHz: 0.13, breathAmp: 2.0, blink: 0, follow: 0, sacc: 0, glow: 0.04 }),
+};
+
+/* the same feeling sits a little differently on each face. The cat scowls with its mouth shut and hisses when it huffs.
+   Toto takes fright theatrically: a tall gasp with the fangs showing, eyes like saucers, pupils down to points.
+   Pip wears everything on his face and his tongue hangs out when he is pleased. Clover freezes. Hoot barely moves his beak
+   and says it all with his brows. Cinder smoulders. Zib goes wide-eyed at everything. */
+const pose = (over) => { const o = Object.assign({}, POSES); for (const k in over) o[k] = Object.assign({}, POSES[k], over[k]); return o; };
+const POSES_FOR = {
+  meow: pose({ angry: { mOpen: 0 } }),
+  toto: pose({ scared: { mOpen: 0.9, pucker: 0.8, mWide: 1.4, smile: -0.3, eyeS: 1.2, pupil: 0.1, wob: 0.6 } }),
+  pip: pose({ neutral: { smile: 0.5, mOpen: 0.16, tongue: 0.5, earF: 0.4 }, happy: { mOpen: 0.42, tongue: 0.9, bounce: 0.6 }, excited: { tongue: 0.9, mOpen: 0.7 }, love: { tongue: 0.6, mOpen: 0.3 },
+    angry: { mOpen: 0.12, teeth: 0.5, browH: -0.6, earO: 0.5 }, sad: { browA: -1.2, wet: 1.2, earD: 1.3 }, curious: { tilt: 0.05, mOpen: 0.05, pucker: 0.2 }, zoomies: { tongue: 1 } }),
+  clover: pose({ neutral: { smile: 0.12, earF: 0.6 }, scared: { mOpen: 0.1, pucker: 0.3, tremble: 1.4, eyeS: 1.18, earO: 1.1, sacc: 0.2, follow: 0.05 }, angry: { mOpen: 0, smile: -0.6, teeth: 0, browH: -0.7 },
+    curious: { earF: 1.3, mOpen: 0, pucker: 0.4 }, happy: { mOpen: 0.1, bounce: 0.7, bounceHz: 1.9 }, excited: { mOpen: 0.3, bounce: 1.2, bounceHz: 3.6 }, tired: { earD: 1.3, earO: 0.8 }, sad: { earO: 0.9 } }),
+  hoot: pose({ neutral: { smile: 0.05, lidU: 0.92, blink: 9, follow: 0.5 }, curious: { tilt: 0.1, mOpen: 0, pucker: 0, lidU: 1.2, eyeS: 1.08 }, happy: { mOpen: 0.08, lidL: 0.42 }, excited: { mOpen: 0.3, tongue: 0, lidU: 1.3 },
+    angry: { mOpen: 0.1, teeth: 0, browH: -1.1, browA: 1.15, lidU: 0.62 }, tired: { lidU: 0.3, blink: 6 }, scared: { mOpen: 0.25, eyeS: 1.2, pucker: 0 }, zoomies: { tongue: 0, mOpen: 0.3 }, love: { mOpen: 0 } }),
+  cinder: pose({ neutral: { smile: 0.3, lidU: 0.88, slant: 0.25, browH: -0.15 }, angry: { mOpen: 0.5, teeth: 1, glow: 1.0, slant: 1.15, tremble: 0.8 }, happy: { slant: 0.1, mOpen: 0.3 }, curious: { slant: 0.1, mOpen: 0.08, pucker: 0.25 },
+    scared: { mOpen: 0.3, slant: -0.3, lean: -0.6 }, excited: { mOpen: 0.7, teeth: 0.4 }, love: { slant: 0 }, sad: { slant: -0.7 } }),
+  zib: pose({ neutral: { smile: 0.3, pupil: 0.6, blink: 7 }, curious: { eyeS: 1.14, mOpen: 0.2, pucker: 0.8, tilt: 0.06 }, scared: { eyeS: 1.22, mOpen: 0.5, pucker: 0.9, mWide: 1.1 }, excited: { mOpen: 0.45, pucker: 0.3, tongue: 0 },
+    happy: { mOpen: 0.2 }, angry: { mOpen: 0.15, teeth: 0, pucker: 0.4 }, zoomies: { tongue: 0, pucker: 0.4 }, love: { pucker: 0.5, mOpen: 0.12 } }),
+};
+
+/* ---------- view ---------- */
+const $ = (id) => document.getElementById(id);
+const faceCanvas = $('face'), fgCanvas = $('fg');
+const fc = faceCanvas.getContext('2d', { alpha: false });
+const fg = fgCanvas.getContext('2d');
+const V = { w: 390, h: 844, aw: 390, cx: 195, cy: 400, fit: 180, dpr: 1, scale: 1, maxScale: 2 };
+const stage = $('stage');
+function applyFaceSize() {
+  const w = Math.max(2, Math.round(V.w * V.scale)), h = Math.max(2, Math.round(V.h * V.scale));
+  if (faceCanvas.width !== w || faceCanvas.height !== h) { faceCanvas.width = w; faceCanvas.height = h; }
+}
+function sizeCanvases() {
+  V.w = Math.max(50, stage.clientWidth); V.h = Math.max(50, stage.clientHeight);
+  V.dpr = Math.min(window.devicePixelRatio || 1, 3);
+  /* the face canvas may run below device resolution on a slow phone; the overlay stays cheap */
+  V.maxScale = Math.min(V.dpr, 2.5, Math.sqrt(2600000 / (V.w * V.h)));
+  V.scale = clamp(V.scale, 0.75, V.maxScale);
+  const fdpr = Math.min(V.dpr, 2);
+  const fw = Math.round(V.w * fdpr), fh = Math.round(V.h * fdpr); V.fdpr = fdpr;
+  if (fgCanvas.width !== fw || fgCanvas.height !== fh) { fgCanvas.width = fw; fgCanvas.height = fh; }
+  applyFaceSize();
+}
+
+/* ---------- face: what each character looks like. Flat shapes of light, painted with depth.
+   Every feature is a 2D path with gradients, sitting at its own distance behind the glass.
+   Nothing here needs more than a 2D canvas, so it carries over to a Compose Canvas as it stands.
+   Each character is a set of parts: eyes (almond or round), pupils (slit, round, or a camera's iris), brows, ears (or horns,
+   tufts, antennae), a nose (or a beak), a mouth, and a few marks of its own. ---------- */
+const GEO = {
+  /* a cat: almond eyes with a lifted outer corner and a flick of liner, slit pupils, a ":3" mouth, whiskers */
+  meow: {
+    eye: { kind: 'almond', x: 0.468, y: -0.10, a: 0.322, b: 0.262, tilt: 0.24, mt: 2.3, pt: 0.95, mb: 2.0, pb: 1.25, ht: 1.0, hb: 0.88, z: 0.05, round: 0.45, pupil: 'slit', iris: 0.97, gaze: 0.36, wing: 0.075 },
+    brow: { kind: 'bar', y: -0.53, w: 0.105, th: 0.058, z: 0.24, dx: 0.05 },
+    nose: { kind: 'cat', y: 0.255, z: 0.26, drop: 0.045 },
+    mouth: { kind: 'cat', style: 'cat', y: 0.345, w: 0.165, z: 0.17 },
+    ear: { kind: 'cat', x: 0.60, y: -0.585, w: 0.40, h: 0.46, z: -0.36, rot: 0.20 },
+    cheek: { x: 0.56, y: 0.32, z: 0.03 },
+    whisk: { y: 0.27, x: 0.70, len: 0.50, n: 3 },
+    face: { cy: -0.10, rx: 1.02, ry: 1.0 },
+  },
+  /* a droid with a vampire in it: wide lamps, a camera's iris for pupils, blade brows, bat-wing ears, fangs */
+  toto: {
+    eye: { kind: 'super', x: 0.475, y: -0.08, a: 0.305, b: 0.275, n: 6, tilt: 0, z: 0.05, round: 0, pupil: 'hex', iris: 0.80, gaze: 0.29 },
+    brow: { kind: 'blade', y: -0.545, w: 0.26, th: 0.046, z: 0.24, dx: 0 },
+    nose: { kind: 'diamond', y: 0.265, z: 0.24 },
+    mouth: { kind: 'toto', fangs: 'vamp', y: 0.435, w: 0.27, z: 0.15 },
+    ear: { kind: 'bat', x: 0.84, y: -0.30, w: 0.36, h: 0.50, z: -0.36, rot: 0.34 },
+    cheek: { x: 0.63, y: 0.325, z: 0.03 },
+    face: { cy: -0.08, rx: 1.06, ry: 0.98 },
+  },
+  /* a puppy: big round eyes, soft brows that do all the talking, floppy ears, a shiny nose, a tongue that will not stay in */
+  pip: {
+    eye: { kind: 'super', x: 0.43, y: -0.07, a: 0.255, b: 0.262, n: 2.1, tilt: 0, z: 0.05, round: 0, pupil: 'round', iris: 0.90, gaze: 0.36, pmin: 0.34, pmax: 0.80 },
+    brow: { kind: 'tuft', y: -0.45, w: 0.085, th: 0.078, z: 0.24, dx: 0.04 },
+    nose: { kind: 'dog', y: 0.235, z: 0.27, drop: 0.07 },
+    mouth: { kind: 'cat', style: 'dog', y: 0.375, w: 0.235, z: 0.17 },
+    ear: { kind: 'floppy', x: 0.84, y: -0.50, w: 0.36, h: 0.64, z: -0.30, rot: 0 },
+    cheek: { x: 0.58, y: 0.30, z: 0.03 },
+    marks: 'muzzle',
+    face: { cy: -0.05, rx: 1.05, ry: 1.0 },
+  },
+  /* a rabbit: wide-set round eyes, little dot brows, tall ears, a twitching nose, buck teeth, whiskers */
+  clover: {
+    eye: { kind: 'super', x: 0.50, y: -0.02, a: 0.232, b: 0.255, n: 2.2, tilt: 0.04, z: 0.05, round: 0, pupil: 'round', iris: 0.90, gaze: 0.34, pmin: 0.30, pmax: 0.74 },
+    brow: { kind: 'dot', y: -0.39, w: 0.04, th: 0.06, z: 0.24, dx: 0.02 },
+    nose: { kind: 'bunny', y: 0.195, z: 0.26, drop: 0.03 },
+    mouth: { kind: 'cat', style: 'bunny', y: 0.265, w: 0.115, z: 0.17 },
+    ear: { kind: 'long', x: 0.27, y: -0.60, w: 0.23, h: 0.70, z: -0.36, rot: 0.10, tr: 0.085 },
+    cheek: { x: 0.60, y: 0.25, z: 0.03 },
+    whisk: { y: 0.215, x: 0.46, len: 0.44, n: 2 },
+    face: { cy: -0.04, rx: 1.0, ry: 0.98 },
+  },
+  /* an owl: huge round eyes in rings of feathers, a hooked beak, feathered brows, ear tufts. Its eyes barely move, so its head does */
+  hoot: {
+    eye: { kind: 'super', x: 0.405, y: -0.06, a: 0.305, b: 0.305, n: 2, tilt: 0, z: 0.05, round: 0, pupil: 'round', iris: 0.93, gaze: 0.20, pmin: 0.30, pmax: 0.86 },
+    brow: { kind: 'feather', y: -0.46, w: 0.20, th: 0.07, z: 0.24, dx: 0.03 },
+    nose: { kind: 'beak', y: 0.19, z: 0.27, w: 0.088, h: 0.165 },
+    mouth: { kind: 'none', y: 0.30, w: 0.1, z: 0.2 },
+    ear: { kind: 'tuft', x: 0.70, y: -0.60, w: 0.28, h: 0.40, z: -0.30, rot: 0.50 },
+    cheek: { x: 0.64, y: 0.31, z: 0.03 },
+    disc: 1.32,
+    face: { cy: -0.06, rx: 1.06, ry: 1.0 },
+  },
+  /* a dragon: narrow slanted eyes with a knife-thin slit, horns, a spiked brow ridge, nostrils that smoke, a toothy grin */
+  cinder: {
+    eye: { kind: 'almond', x: 0.45, y: -0.09, a: 0.29, b: 0.21, tilt: 0.30, mt: 2.0, pt: 1.0, mb: 2.0, pb: 1.15, ht: 1.0, hb: 0.92, z: 0.05, round: 0.2, pupil: 'slit', slit: 0.55, iris: 0.98, gaze: 0.34, wing: 0.05 },
+    brow: { kind: 'ridge', y: -0.43, w: 0.19, th: 0.05, z: 0.24, dx: 0.02 },
+    nose: { kind: 'nostril', y: 0.23, z: 0.26 },
+    mouth: { kind: 'toto', fangs: 'dragon', y: 0.42, w: 0.33, z: 0.15 },
+    ear: { kind: 'horn', x: 0.55, y: -0.64, w: 0.17, h: 0.44, z: -0.30, rot: 0.30 },
+    cheek: { x: 0.62, y: 0.30, z: 0.03 },
+    marks: 'scales',
+    face: { cy: -0.08, rx: 1.04, ry: 1.0 },
+  },
+  /* a small visitor from somewhere else: great tilted eyes, antennae with lights on the ends, a little round mouth */
+  zib: {
+    eye: { kind: 'almond', x: 0.44, y: -0.06, a: 0.335, b: 0.27, tilt: 0.36, mt: 2.0, pt: 0.72, mb: 2.0, pb: 1.35, ht: 1.05, hb: 0.86, z: 0.05, round: 0.6, pupil: 'round', iris: 0.95, gaze: 0.30, pmin: 0.42, pmax: 0.84, shine: 1.3 },
+    brow: { kind: 'arc', y: -0.45, w: 0.13, th: 0.03, z: 0.24, dx: 0.04 },
+    nose: { kind: 'dots', y: 0.21, z: 0.24 },
+    mouth: { kind: 'toto', fangs: 'none', y: 0.355, w: 0.13, z: 0.16 },
+    ear: { kind: 'antenna', x: 0.30, y: -0.66, w: 0.1, h: 0.44, z: -0.20, rot: 0.26 },
+    cheek: { x: 0.58, y: 0.28, z: 0.03 },
+    marks: 'dots3',
+    face: { cy: -0.06, rx: 1.0, ry: 1.0 },
+  },
+};
+/* where an ear is, for touching it: a hanging ear is below its root, the rest above */
+const earAt = (g, sd) => { const E = g.ear; return [sd * (E.x + 0.05), E.kind === 'floppy' ? E.y + E.h * 0.5 : E.y - E.h * 0.5, E.z]; };
+
+/* mood is the colour of the light. iris is the deeper colour inside the eye. wall is the dark surface behind the face.
+   ui tints the controls around the glass to match. */
+const PALETTE = {
+  meow: {
+    wall: [0.016, 0.042, 0.052],
+    mood: { neutral: [0.40, 1.00, 0.78], curious: [0.38, 0.88, 1.00], love: [1.00, 0.50, 0.76], angry: [1.00, 0.30, 0.24], excited: [1.00, 0.70, 0.24],
+      scared: [0.80, 0.78, 1.00], tired: [0.50, 0.68, 0.74], happy: [1.00, 0.90, 0.40], sad: [0.40, 0.60, 1.00], zoomies: [0.70, 1.00, 0.26], sleep: [0.38, 0.48, 0.80] },
+    iris: { neutral: [0.05, 0.62, 0.66], curious: [0.10, 0.42, 0.95], love: [0.92, 0.16, 0.52], angry: [0.80, 0.04, 0.10], excited: [1.00, 0.36, 0.08],
+      scared: [0.46, 0.44, 0.95], tired: [0.20, 0.36, 0.50], happy: [0.98, 0.56, 0.10], sad: [0.14, 0.28, 0.90], zoomies: [0.16, 0.74, 0.30], sleep: [0.16, 0.22, 0.56] },
+    ui: { night: '#02070a', panel: 'rgba(9, 26, 31, 0.86)', line: 'rgba(150, 255, 224, 0.17)', ink: '#ecfff9', 'ink-2': '#9ec6bd', 'on-mood': '#04201a' },
+  },
+  /* Toto keeps a droid's amber lamps at rest, and a vampire's colours when he feels something: crimson, violet, the green of a scanner */
+  toto: {
+    wall: [0.050, 0.024, 0.020],
+    mood: { neutral: [1.00, 0.64, 0.26], curious: [0.42, 0.94, 0.86], love: [1.00, 0.34, 0.54], angry: [1.00, 0.15, 0.11], excited: [0.84, 0.54, 1.00],
+      scared: [0.84, 0.90, 1.00], tired: [0.74, 0.50, 0.36], happy: [1.00, 0.86, 0.34], sad: [0.42, 0.54, 1.00], zoomies: [0.84, 1.00, 0.30], sleep: [0.62, 0.38, 0.30] },
+    iris: { neutral: [0.96, 0.34, 0.08], curious: [0.05, 0.54, 0.60], love: [0.88, 0.08, 0.32], angry: [0.62, 0.00, 0.06], excited: [0.50, 0.16, 0.95],
+      scared: [0.46, 0.58, 1.00], tired: [0.46, 0.22, 0.10], happy: [1.00, 0.48, 0.08], sad: [0.14, 0.26, 0.90], zoomies: [0.32, 0.64, 0.08], sleep: [0.36, 0.16, 0.12] },
+    ui: { night: '#070302', panel: 'rgba(40, 18, 11, 0.86)', line: 'rgba(255, 200, 150, 0.19)', ink: '#fff3e6', 'ink-2': '#dcb9a2', 'on-mood': '#2a1104' },
+  },
+};
+/* the others start from the cat's colours for each feeling and change what is their own */
+function palFrom(wall, neutral, iris, mood, irisOver, ui) {
+  return { wall, mood: Object.assign({}, PALETTE.meow.mood, { neutral }, mood), iris: Object.assign({}, PALETTE.meow.iris, { neutral: iris }, irisOver), ui };
+}
+PALETTE.pip = palFrom([0.016, 0.032, 0.058], [0.52, 0.80, 1.00], [0.10, 0.34, 0.86], { curious: [0.36, 1.00, 0.82], sad: [0.40, 0.44, 1.00] }, { curious: [0.04, 0.60, 0.50], sad: [0.18, 0.18, 0.86] },
+  { night: '#020509', panel: 'rgba(10, 22, 38, 0.86)', line: 'rgba(150, 205, 255, 0.18)', ink: '#eef6ff', 'ink-2': '#a7bfd8', 'on-mood': '#04172a' });
+PALETTE.clover = palFrom([0.048, 0.024, 0.044], [1.00, 0.66, 0.86], [0.80, 0.24, 0.56], { love: [1.00, 0.42, 0.52] }, { love: [0.86, 0.10, 0.26] },
+  { night: '#080306', panel: 'rgba(36, 14, 30, 0.86)', line: 'rgba(255, 175, 225, 0.18)', ink: '#fff0f8', 'ink-2': '#d9b1c8', 'on-mood': '#2a0a1e' });
+PALETTE.hoot = palFrom([0.014, 0.022, 0.052], [1.00, 0.84, 0.40], [0.96, 0.50, 0.06], { happy: [1.00, 0.96, 0.64], excited: [1.00, 0.60, 0.26] }, { happy: [1.00, 0.70, 0.16] },
+  { night: '#020309', panel: 'rgba(10, 16, 36, 0.86)', line: 'rgba(255, 225, 150, 0.17)', ink: '#fff8e8', 'ink-2': '#cdbf9e', 'on-mood': '#241a04' });
+PALETTE.cinder = palFrom([0.054, 0.020, 0.014], [1.00, 0.52, 0.24], [0.86, 0.16, 0.04], { angry: [1.00, 0.92, 0.62], excited: [1.00, 0.78, 0.28], tired: [0.72, 0.44, 0.32], sleep: [0.70, 0.32, 0.22] }, { angry: [0.92, 0.12, 0.02], sleep: [0.40, 0.12, 0.06] },
+  { night: '#090302', panel: 'rgba(42, 14, 8, 0.86)', line: 'rgba(255, 170, 120, 0.19)', ink: '#fff1e8', 'ink-2': '#e0b49a', 'on-mood': '#2a0c02' });
+PALETTE.zib = palFrom([0.030, 0.020, 0.058], [0.74, 0.62, 1.00], [0.24, 0.80, 0.78], { scared: [0.82, 0.96, 1.00], curious: [0.46, 1.00, 0.84] }, { curious: [0.08, 0.70, 0.64] },
+  { night: '#04030a', panel: 'rgba(22, 14, 42, 0.86)', line: 'rgba(200, 180, 255, 0.18)', ink: '#f5f0ff', 'ink-2': '#bbb0d8', 'on-mood': '#160a2e' });
+const ROSE = [1.0, 0.44, 0.58];
+
+/* ---------- where things are: flat layers in a shallow box behind the glass ----------
+   The layers sit at their own distances: brows and nose near the glass, eyes on the face, ears and the wall behind.
+   The head can turn, nod, tilt and lean. The features ride a shallow dome, so in a turn the near side swings wide and the
+   far side tucks in, the near eye grows and the far one narrows, and the layers slide past each other by their depth.
+   The view can also shift (the robot turns, the phone tips) and every layer slides by its distance from the eye plane Z0.
+   ZG is the glass, ZW the back wall, DV the viewer's distance. DOME is how round the face is; PIV is how far behind it the
+   head pivots. */
+const ZG = 0.72, ZW = -1.2, DV = 3.3, Z0 = 0.05, PARK = 0.26, WALLD = 0.85, DOME = 1.75, PIV = 1.0;
+const CAM = { cx: 0, cy: 0, fit: 1, cr: 1, sr: 0, cyw: 1, syw: 0, cp: 1, sp: 0, lean: 0, px: 0, py: 0, ox: 0, oy: 0, kx: 1, ky: 1, sw: DV / (DV - ZW) };
+const LAST = { nose: null, mouth: null };
+function setCam(F) {
+  const hk = F.headK || 1, tk = F.tiltK || 1;
+  /* the head follows its attention round: a turn of 15 degrees or so at most, more for an owl */
+  const yaw = clamp(F.turn[0], -1.2, 1.2) * 0.23 * hk, pit = clamp(F.turn[1], -1.1, 1.1) * 0.17 * hk;
+  const rl = 0.15 + 0.06 * (tk - 1), roll = rl * Math.tanh((F.roll * 0.9) / rl);   /* a cock of the head, up to 9 degrees */
+  CAM.cx = V.cx; CAM.cy = V.cy; CAM.fit = V.fit;
+  CAM.cyw = Math.cos(yaw); CAM.syw = Math.sin(yaw); CAM.cp = Math.cos(pit); CAM.sp = Math.sin(pit);
+  CAM.cr = Math.cos(roll); CAM.sr = Math.sin(roll);
+  CAM.lean = F.lean * 0.2;                                              /* drawing closer, or shrinking back */
+  CAM.px = clamp(F.par[0] - F.turn[0] * 0.18, -1, 1); CAM.py = clamp(F.par[1] - F.turn[1] * 0.18, -1, 1);
+  CAM.ox = F.off[0]; CAM.oy = F.off[1];
+  CAM.kx = 1 - F.sq * 0.6; CAM.ky = 1 + F.sq;
+  /* whatever pushes it, it never leaves the glass */
+  const g = GEO[F.ch], k = 1 / (V.fit * (DV / (DV - CAM.lean)));
+  const roomX = Math.max(0.03, (Math.min(V.cx, V.aw - V.cx) - 6) * k - g.eye.x - g.eye.a * 1.1);
+  const sx = PIV * CAM.syw + CAM.ox; CAM.ox += softLimit(sx, roomX) - sx;
+  const sy = PIV * CAM.sp + CAM.oy, up = Math.max(0.03, (V.cy - 6) * k - 1.08), dn = Math.max(0.03, (V.h - V.cy - 6) * k - 0.72);
+  CAM.oy += (sy < 0 ? softLimit(sy, up) : softLimit(sy, dn)) - sy;
+}
+/* x, held inside +-lim with a soft knee instead of a hard stop */
+function softLimit(x, lim) {
+  const a = Math.abs(x), k = 0.6 * lim;
+  return a <= k ? x : Math.sign(x) * (k + (lim - k) * Math.tanh((a - k) / (lim - k)));
+}
+/* a point on the face (x right, y down, z toward the glass) -> where it lands on the screen.
+   Square to the viewer it is exactly the flat face; the dome only shows once the head turns. */
+function proj(x, y, z) {
+  x *= CAM.kx; y *= CAM.ky;
+  const dm = Math.sqrt(Math.max(0.4, DOME * DOME - x * x - y * y)) - DOME, zz = z + dm + PIV;
+  const xr = x * CAM.cr - y * CAM.sr, yr = x * CAM.sr + y * CAM.cr;
+  const X = xr * CAM.cyw + zz * CAM.syw + CAM.ox, z1 = zz * CAM.cyw - xr * CAM.syw;
+  const Y = yr * CAM.cp + z1 * CAM.sp + CAM.oy, Z = z1 * CAM.cp - yr * CAM.sp - PIV - dm + CAM.lean;
+  const s = DV / (DV - Z), d = Z0 - z;
+  return { x: CAM.cx + CAM.fit * (X * s + CAM.px * PARK * d), y: CAM.cy + CAM.fit * (Y * s + CAM.py * PARK * d), s: s * CAM.fit, X, Y, z: Z };
+}
+/* a free point in the box (not stuck to the face) -> the screen */
+function projS(X, Y, Z) {
+  const s = DV / (DV - Z), d = Z0 - Z + CAM.lean;
+  return { x: CAM.cx + CAM.fit * (X * s + CAM.px * PARK * d), y: CAM.cy + CAM.fit * (Y * s + CAM.py * PARK * d), s: s * CAM.fit };
+}
+const wallX = (X) => CAM.cx + CAM.fit * (X * CAM.sw + CAM.px * PARK * WALLD);
+const wallY = (Y) => CAM.cy + CAM.fit * (Y * CAM.sw + CAM.py * PARK * WALLD);
+/* draw in a feature's own frame: one unit is one face unit, with its turn, tilt, distance and squash folded in */
+function frameAt(c, x, y, z) {
+  const p = proj(x, y, z), h = 0.05, q = proj(x + h, y, z), r = proj(x, y + h, z), k = V.scale / h;
+  c.setTransform(k * (q.x - p.x), k * (q.y - p.y), k * (r.x - p.x), k * (r.y - p.y), V.scale * p.x, V.scale * p.y);
+  return p;
+}
+const flat = (c) => c.setTransform(V.scale, 0, 0, V.scale, 0, 0);
+
+/* ---------- light as colour ---------- */
+const u8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
+const al = (a) => (a <= 0 ? 0 : a >= 1 ? 1 : Math.round(a * 1000) / 1000);
+/* colour m at strength k, lifted toward white, at alpha a */
+function ink(m, a = 1, k = 1, lift = 0) {
+  const r = Math.min(1, m[0] * k), g = Math.min(1, m[1] * k), b = Math.min(1, m[2] * k);
+  return 'rgba(' + u8(r + (1 - r) * lift) + ',' + u8(g + (1 - g) * lift) + ',' + u8(b + (1 - b) * lift) + ',' + al(a) + ')';
+}
+const white = (a) => 'rgba(255,255,255,' + al(a) + ')';
+const dark = (m, a) => 'rgba(' + u8(m[0] * 0.07) + ',' + u8(m[1] * 0.07) + ',' + u8(m[2] * 0.08) + ',' + al(a) + ')';
+const noShadow = (c) => { c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0; c.shadowColor = 'rgba(0,0,0,0)'; };
+
+/* ---------- the wall behind the face, lit by the face ---------- */
+/* The wall has a grain of fine dots, so it reads as a surface a little way back and can be seen to slide against the face.
+   It is drawn once, at the size and in the colour it is shown, and again only when either changes. */
+const GRAIN = { cv: null, key: '' };
+function grainTex(px, m) {
+  px = Math.max(96, Math.round(px / 24) * 24);
+  const r = u8(m[0] + (1 - m[0]) * 0.25) & 0xf0, g = u8(m[1] + (1 - m[1]) * 0.25) & 0xf0, b = u8(m[2] + (1 - m[2]) * 0.25) & 0xf0, key = px + ':' + r + ',' + g + ',' + b;
+  if (GRAIN.cv && GRAIN.key === key) return GRAIN.cv;
+  const cv = GRAIN.cv || document.createElement('canvas');
+  cv.width = cv.height = px;
+  const x = cv.getContext('2d'), st = px / 34, rr = Math.max(0.75, st * 0.085), h = px / 2;
+  x.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+  for (let j = 0; j * st * 0.866 <= px; j++) for (let i = 0; i * st <= px + st; i++) {
+    const X = i * st - (j % 2 ? st / 2 : 0), Y = j * st * 0.866, d = Math.hypot(X - h, Y - h) / h;
+    if (d >= 1) continue;
+    x.globalAlpha = Math.pow(1 - d, 1.1); x.beginPath(); x.arc(X, Y, rr, 0, TAU); x.fill();
+  }
+  GRAIN.cv = cv; GRAIN.key = key; return cv;
+}
+function paintWall(c, F) {
+  const b = PALETTE[F.ch].wall, m = F.mood, w = V.w, h = V.h, g = GEO[F.ch];
+  flat(c);
+  noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  const fc0 = proj(0, g.face.cy, 0), ax = wallX(fc0.X), ay = wallY(fc0.Y);
+  const k = (0.075 + 0.085 * Math.min(1, F.glow)) * F.enter, R = Math.max(w, h) * 0.8;
+  const gr = c.createRadialGradient(ax, ay, 0, ax, ay, R);
+  gr.addColorStop(0, 'rgb(' + u8(b[0] + m[0] * k) + ',' + u8(b[1] + m[1] * k) + ',' + u8(b[2] + m[2] * k) + ')');
+  gr.addColorStop(0.36, 'rgb(' + u8(b[0] + m[0] * k * 0.34) + ',' + u8(b[1] + m[1] * k * 0.34) + ',' + u8(b[2] + m[2] * k * 0.34) + ')');
+  gr.addColorStop(1, 'rgb(' + u8(b[0] * 0.45) + ',' + u8(b[1] * 0.45) + ',' + u8(b[2] * 0.45) + ')');
+  c.fillStyle = gr; c.fillRect(0, 0, w, h);
+  /* the lit patch of wall behind the face. Placed on whole pixels, so it is a plain copy with no resampling. */
+  const tex = grainTex(CAM.fit * 3.7 * CAM.sw * V.scale, m);
+  c.globalAlpha = 0.34 * F.enter * (0.45 + 0.55 * Math.min(1, F.glow * 2.2));
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(tex, Math.round(wallX(0) * V.scale - tex.width / 2), Math.round(wallY(g.face.cy + 0.05) * V.scale - tex.height / 2));
+  flat(c); c.globalAlpha = 1;
+}
+/* each lit feature throws a pool of its light on the wall. The pool lands a little to one side of the feature, away from
+   the light, and slides against it when the view shifts: the gap between the two is the depth you see. */
+function pool(c, p, size, a, m, ox, oy) {
+  const dist = Math.max(0.4, p.z - ZW), x = wallX(p.X + ox * dist), y = wallY(p.Y + oy * dist), r = CAM.fit * CAM.sw * size * (0.5 + 0.5 * dist);
+  if (a < 0.004) return;
+  const gr = c.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, ink(m, (a * 1.2) / dist)); gr.addColorStop(0.42, ink(m, (a * 0.36) / dist)); gr.addColorStop(1, ink(m, 0));
+  c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function paintPools(c, F, g) {
+  flat(c); c.globalCompositeOperation = 'lighter';
+  const base = (0.16 + 0.30 * Math.min(1.2, F.glow)) * F.enter, ox = -F.light[0] * 0.13, oy = -F.light[1] * 0.13;
+  for (let i = 0; i < 2; i++) {
+    const e = F.eyes[i], open = clamp(0.3 + 0.7 * Math.min(1, e.up) * (0.4 + 0.6 * Math.min(1, e.lo)));
+    pool(c, proj((i ? 1 : -1) * g.eye.x, g.eye.y, g.eye.z), 0.60, base * open, F.mood, ox, oy);
+  }
+  pool(c, proj(0, g.mouth.y, g.mouth.z), 0.42, base * 0.42, F.mood, ox, oy);
+  c.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- eyes ---------- */
+const EN = 32, EYE_U = new Float32Array(EN + 1), EYE_T = new Float32Array(EN + 1), EYE_B = new Float32Array(EN + 1);
+for (let i = 0; i <= EN; i++) EYE_U[i] = -Math.cos((Math.PI * i) / EN);
+const ES = { a: 0, b: 0, open: 0, sl: 0 };
+/* the opening of one eye: the base shape cut by an upper and a lower lid. Fills EYE_T/EYE_B across the eye.
+   A round eye is a superellipse. An almond eye has its own curve above and below, meeting in points at the corners,
+   and tilt lifts the outer corner: a cat's eye, a dragon's, a visitor's. */
+function eyeShape(g, e, side) {
+  const close = e.close, wide = Math.max(0, e.up - 1) + 0.6 * Math.max(0, e.lo - 1);
+  const a = g.a * e.s * (1 + 0.07 * close + 0.03 * wide), b = g.b * e.s * (1 + 0.17 * wide);
+  const up = Math.min(1, e.up), lo = Math.min(1, e.lo);
+  const m = e.meet - 0.35 * close * (1 - clamp(e.meet * 3));           /* a plain blink lands low, a happy one arches */
+  const cm = m > 0 ? 0.5 * clamp(m * 2.5) : 0.5 * m;
+  const ym = b * (m > 0 ? -0.12 * m : -0.42 * m);
+  const yU = lerp(ym, -1.1 * b * (g.ht || 1), up), yL = lerp(ym, 1.1 * b, lo);
+  /* a cat's eye keeps its round top while the lid comes down; only a sleepy lid sags flat */
+  const cU = lerp(cm, 0.2, up) + (g.round || 0) * 0.32 * (1 - up) * smooth(0, 0.25, up) * (1 - clamp(-m * 3)), cL = lerp(cm, -0.2, lo * lo);
+  const sl = e.slant * 0.36 * -side, slL = sl * lerp(1, 0.3, lo);
+  const alm = g.kind === 'almond', inv = alm ? 1 : 1 / g.n, slack = 0.5 * b * (1 - smooth(0, 0.45 * b, yL - yU));   /* how far a shut lash line may leave the outline */
+  let open = 0;
+  for (let i = 0; i <= EN; i++) {
+    const u = EYE_U[i], au = Math.abs(u), y0 = -g.tilt * b * u * side;
+    let ht, hb;
+    if (alm) { ht = b * g.ht * Math.pow(Math.max(0, 1 - Math.pow(au, g.mt)), g.pt); hb = b * g.hb * Math.pow(Math.max(0, 1 - Math.pow(au, g.mb)), g.pb); }
+    else ht = hb = b * Math.pow(Math.max(0, 1 - Math.pow(au, g.n)), inv);
+    const lu = yU + b * (cU * u * u + sl * u), ll = yL + b * (cL * u * u + slL * u);
+    let T = Math.max(y0 - ht, lu), B = Math.min(y0 + hb, ll);
+    if (B <= T) { const r = Math.max((ht + hb) * 0.5, slack); T = B = clamp((lu + ll) * 0.5, y0 - r, y0 + r); } else if (B - T > open) open = B - T;
+    EYE_T[i] = T; EYE_B[i] = B;
+  }
+  ES.a = a; ES.b = b; ES.open = open / (2 * b); ES.sl = sl;
+  return ES;
+}
+function eyePath(c, a) {
+  c.beginPath(); c.moveTo(EYE_U[0] * a, EYE_T[0]);
+  for (let i = 1; i <= EN; i++) c.lineTo(EYE_U[i] * a, EYE_T[i]);
+  for (let i = EN; i >= 0; i--) c.lineTo(EYE_U[i] * a, EYE_B[i]);
+  c.closePath();
+}
+function pupilPath(c, x, y, w, h, round) {
+  const kx = w * 0.5523 * round, ky = h * 0.5523;
+  c.beginPath(); c.moveTo(x, y - h);
+  c.bezierCurveTo(x + kx, y - h, x + w, y - ky, x + w, y); c.bezierCurveTo(x + w, y + ky, x + kx, y + h, x, y + h);
+  c.bezierCurveTo(x - kx, y + h, x - w, y + ky, x - w, y); c.bezierCurveTo(x - w, y - ky, x - kx, y - h, x, y - h);
+  c.closePath();
+}
+function heartPath(c, x, y, s) {
+  c.beginPath(); c.moveTo(x, y + s * 0.66);
+  c.bezierCurveTo(x - s * 1.34, y - s * 0.22, x - s * 0.64, y - s * 1.12, x, y - s * 0.40);
+  c.bezierCurveTo(x + s * 0.64, y - s * 1.12, x + s * 1.34, y - s * 0.22, x, y + s * 0.66); c.closePath();
+}
+function starPath(c, x, y, s, rot) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.46 : s, an = rot - Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); }
+  c.closePath();
+}
+function twinklePath(c, x, y, s) {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) { const r = i % 2 ? s * 0.28 : s, an = (i * Math.PI) / 4; c.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); }
+  c.closePath();
+}
+function paintEye(c, F, g, i) {
+  const side = i ? 1 : -1, e = F.eyes[i], m = F.mood, ir = F.iris, hex = g.pupil === 'hex', lum = F.lum, gl = Math.min(1.2, F.glow);
+  const p = frameAt(c, side * g.x, g.y, g.z), dpx = p.s * V.scale;
+  const sh = eyeShape(g, e, side), a = sh.a, b = sh.b, rr = Math.min(a, b);
+  const shut = 1 - smooth(0.02, 0.2, sh.open), L = F.light, gz = e.gaze;
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.lineJoin = 'round'; c.lineCap = 'round';
+  /* the eye's own light spilling round it: a halo the shape of the opening. A gradient, not a blur, so it is cheap and ports anywhere. */
+  const mT = EYE_T[EN >> 1], mB = EYE_B[EN >> 1], hh = Math.max(lerp(0.2, 0.34, shut) * b, (mB - mT) * 0.5);
+  const hr = 1 + (0.5 + 0.5 * Math.min(1, gl)) * (0.45 + 0.55 * Math.min(1, sh.open * 1.4));
+  /* a shut eye is only a line of light: its glow is fainter, has no solid heart, and sits on the whole lash line, not its crown */
+  const hA = (0.36 + 0.40 * Math.min(1, gl)) * (0.5 + 0.5 * lum) * lerp(1, 0.42, shut);
+  const hy = lerp((mT + mB) * 0.5, (EYE_T[4] + mT * 2 + EYE_T[EN - 4]) * 0.25, shut);
+  c.save(); c.translate(0, hy); c.scale(a, hh); c.globalCompositeOperation = 'lighter';
+  let gr = c.createRadialGradient(0, 0, 0.72 * (1 - shut), 0, 0, hr);
+  gr.addColorStop(0, ink(m, hA)); gr.addColorStop(0.32, ink(m, hA * 0.42)); gr.addColorStop(0.64, ink(m, hA * 0.12)); gr.addColorStop(1, ink(m, 0));
+  c.fillStyle = gr; c.beginPath(); c.arc(0, 0, hr, 0, TAU); c.fill();
+  c.restore(); c.globalCompositeOperation = 'source-over';
+  eyePath(c, a); c.fillStyle = ink(m, 1, lum); c.fill();
+  if (sh.open > 0.015) {
+    c.save(); c.clip();
+    const x0 = -a * 1.3, y0 = -b * 1.6, w0 = a * 2.6, h0 = b * 3.2;
+    /* the lit body of the eye is the colour of the feeling itself: deeper at the top, hot at the bottom where light gathers */
+    gr = c.createLinearGradient(0, -b, 0, b);
+    gr.addColorStop(0, ink(m, 1, 0.80 * lum, 0.03)); gr.addColorStop(0.5, ink(m, 1, lum, 0.11)); gr.addColorStop(1, ink(m, 1, lum, 0.36));
+    c.fillStyle = gr; c.fillRect(x0, y0, w0, h0);
+    /* the well: the iris sits a little way down inside the eye, so it slides under the rim as the view shifts */
+    const gk = g.gaze, ex = gz[0] * a * gk + CAM.px * a * 0.10, ey = gz[1] * b * gk * 0.92 + 0.03 * b + CAM.py * b * 0.10;
+    const ri = rr * g.iris * F.irisS;
+    gr = c.createRadialGradient(ex, ey, ri * 0.92, ex, ey, ri * 1.16);
+    gr.addColorStop(0, dark(ir, 0.5)); gr.addColorStop(1, dark(ir, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(ex, ey, ri * 1.16, 0, TAU); c.fill();
+    const lx = -L[0] * ri * 0.34, ly = -L[1] * ri * 0.34;                    /* light crosses the eye and pools on the far side of the iris */
+    gr = c.createRadialGradient(ex + lx, ey + ly, ri * 0.05, ex, ey, ri);
+    gr.addColorStop(0, ink(m, 1, lum, 0.12)); gr.addColorStop(0.5, ink(ir, 1, 0.95 * lum)); gr.addColorStop(0.86, ink(ir, 1, 0.50 * lum)); gr.addColorStop(1, ink(ir, 1, 0.26 * lum));
+    c.fillStyle = gr; c.beginPath(); c.arc(ex, ey, ri, 0, TAU); c.fill();
+    /* pupil */
+    const pp = F.pupil;
+    let pw, ph, round = 1;
+    if (hex) { pw = ph = ri * lerp(0.25, 0.72, pp); }
+    else if (g.pupil === 'slit') { const sk = g.slit || 1; pw = ri * lerp(0.085 * sk, 0.70 * sk, Math.pow(pp, 1.2)); ph = ri * lerp(0.72, 0.76, pp); round = smooth(0.3, 0.86, pp) * (sk < 1 ? 0.5 : 1); }
+    else { pw = ph = ri * lerp(g.pmin || 0.3, g.pmax || 0.75, pp); }
+    pw *= 1 - 0.2 * gz[0] * gz[0]; ph *= 1 - 0.16 * gz[1] * gz[1];
+    const lensRot = 0.26 + pp * 1.7 * side;                                 /* the focus ring turns as the lens opens and closes */
+    if (hex) {                                                              /* a lens barrel: a dark seat, and a ring of marks that turns with the focus */
+      c.lineWidth = 0.02; c.strokeStyle = dark(ir, 0.5);
+      c.beginPath(); c.arc(ex * 0.7, ey * 0.7, ri * 0.90, 0, TAU); c.stroke();
+      c.strokeStyle = ink(m, 0.55, lum, 0.5); c.lineWidth = 0.013; c.lineCap = 'butt'; c.beginPath();
+      for (let k = 0; k < 12; k++) { const an = (k * TAU) / 12 + lensRot, cs = Math.cos(an), sn = Math.sin(an), r0 = ri * (k % 4 ? 0.82 : 0.72); c.moveTo(ex + cs * r0, ey + sn * r0); c.lineTo(ex + cs * ri * 0.90, ey + sn * ri * 0.90); }
+      c.stroke(); c.lineCap = 'round';
+    } else if (dpx > 215) {                                                 /* fine rays in the iris, when there are the pixels to show them */
+      c.strokeStyle = ink(m, 0.20, lum, 0.5); c.lineWidth = 0.006; c.beginPath();
+      for (let k = 0; k < 30; k++) {
+        const an = ((k + hash01(k + 5) * 0.8) * TAU) / 30, cs = Math.cos(an), sn = Math.sin(an), r1 = ri * (0.70 + 0.22 * hash01(k * 3 + 1));
+        c.moveTo(ex + cs * pw * 1.2, ey + sn * ph * 1.1); c.lineTo(ex + cs * Math.max(r1, pw * 1.25), ey + sn * Math.max(r1, ph * 1.12));
+      }
+      c.stroke();
+    }
+    const pa = (1 - smooth(0.5, 1, Math.max(F.heart, F.star))) * (1 - 0.85 * F.dizzy);   /* one shape stays solid while the pupil turns into a heart or a star */
+    const pg = c.createRadialGradient(ex, ey, 0, ex, ey, Math.max(pw, ph));
+    pg.addColorStop(0, dark(ir, 1)); pg.addColorStop(0.75, dark(ir, 1)); pg.addColorStop(1, ink(ir, 1, 0.16));
+    if (pa > 0.02) {
+      c.globalAlpha = pa;
+      if (hex) {                                                            /* a camera's iris: six blades, turning as they open */
+        const R = pw * 1.1, a0 = -lensRot * 0.8;
+        c.strokeStyle = dark(ir, 0.30 * pa); c.lineWidth = 0.008; c.beginPath();
+        for (let k = 0; k < 6; k++) { const an = a0 + (k * TAU) / 6, an2 = an + 1.25; c.moveTo(ex + Math.cos(an) * R, ey + Math.sin(an) * R); c.lineTo(ex + Math.cos(an2) * ri * 0.80, ey + Math.sin(an2) * ri * 0.80); }
+        c.stroke();
+        c.beginPath();
+        for (let k = 0; k < 6; k++) { const an = a0 + (k * TAU) / 6; c.lineTo(ex + Math.cos(an) * R, ey + Math.sin(an) * R); }
+        c.closePath(); c.fillStyle = pg; c.fill(); c.lineJoin = 'round'; c.lineWidth = pw * 0.2; c.strokeStyle = dark(ir, 1); c.stroke();
+      } else { pupilPath(c, ex, ey, pw, ph, round); c.fillStyle = pg; c.fill(); }
+    }
+    if (F.heart > 0.02) { c.globalAlpha = smooth(0, 0.6, F.heart); heartPath(c, ex, ey + ri * 0.04, ri * (0.36 + 0.26 * pp) * (1 + 0.15 * F.beat) * (0.6 + 0.4 * smooth(0, 0.8, F.heart))); c.fillStyle = pg; c.fill(); }
+    if (F.star > 0.02) { c.globalAlpha = smooth(0, 0.6, F.star); starPath(c, ex, ey, ri * (0.70 + 0.05 * Math.sin(F.t * 6.1)) * (0.6 + 0.4 * smooth(0, 0.8, F.star)), 0.2 * Math.sin(F.t * 3.3 + side)); c.fillStyle = pg; c.fill(); }
+    c.globalAlpha = 1;
+    if (hex && pp < 0.42 && F.heart < 0.5) { const hot = smooth(0.42, 0.14, pp); c.fillStyle = ink(m, 0.9 * hot, 1, 0.5); c.beginPath(); c.arc(ex, ey, ri * 0.075, 0, TAU); c.fill(); }
+    if (F.dizzy > 0.05) {
+      c.strokeStyle = dark(ir, 0.95 * F.dizzy); c.lineWidth = 0.03; c.beginPath();
+      for (let k = 0; k <= 44; k++) { const q = k / 44, an = q * TAU * 2.4 + F.t * 9 * side, r = q * ri * 0.86; c.lineTo(ex + Math.cos(an) * r, ey + Math.sin(an) * r); }
+      c.stroke();
+    }
+    /* the lid's shadow falling into the eye */
+    const yT = EYE_T[EN >> 1], slope = (b * sh.sl) / a, nl = Math.hypot(slope, 1), dd = 0.66 * b;
+    gr = c.createLinearGradient(0, yT, (-slope / nl) * dd, yT + dd / nl);
+    gr.addColorStop(0, dark(ir, 0.58)); gr.addColorStop(0.45, dark(ir, 0.2)); gr.addColorStop(1, dark(ir, 0));
+    c.fillStyle = gr; c.fillRect(x0, y0, w0, h0);
+    /* a soft dark turn at the edge, where the dome curves away */
+    eyePath(c, a); c.strokeStyle = dark(ir, 0.10); c.lineWidth = 0.11 * rr * 2; c.stroke(); c.strokeStyle = dark(ir, 0.12); c.lineWidth = 0.05 * rr * 2; c.stroke();
+    /* glass: light caught on the surface. It stays put while the iris moves underneath. */
+    const hx = clamp(L[0] * 0.60 * a - gz[0] * a * 0.05 - CAM.px * a * 0.07, -0.6 * a, 0.6 * a), hy0 = L[1] * 0.60 * b - gz[1] * b * 0.04 - CAM.py * b * 0.07 + (F.wet > 0.05 ? 0.02 * b * F.wet * Math.sin(F.t * 6.3 + i) : 0);
+    /* a lowered lid pushes the catch-light down and shrinks it, so the lid's edge never slices it */
+    const iu = clamp(Math.round((Math.acos(clamp(-hx / a, -1, 1)) / Math.PI) * EN), 0, EN), gap = EYE_B[iu] - EYE_T[iu];
+    const big = (1 + 0.25 * F.sparkle + 0.2 * F.wet) * clamp(gap / (0.62 * b), 0.3, 1) * (g.shine || 1), hr2 = b * (hex ? 0.2 : 0.15) * big;
+    const hyc = clamp(hy0, EYE_T[iu] + hr2 * 1.3, Math.max(EYE_T[iu] + hr2 * 1.3, EYE_B[iu] - hr2 * 1.2));
+    c.fillStyle = white(0.93);
+    if (hex) { c.save(); c.translate(hx, hyc); c.rotate(-0.6); c.beginPath(); c.ellipse(0, 0, a * 0.36 * big, b * 0.085 * big, 0, 0, TAU); c.fill(); c.restore(); }
+    else { c.beginPath(); c.ellipse(hx, hyc, rr * 0.205 * big * (a / rr > 1.15 ? 1.1 : 1), b * 0.15 * big, -0.5, 0, TAU); c.fill(); }
+    const iu2 = clamp(Math.round((Math.acos(clamp((hx * 0.78) / a, -1, 1)) / Math.PI) * EN), 0, EN), r2 = rr * 0.07 * big, y2 = Math.min(-hy0 * 0.82, EYE_B[iu2] - r2 * 1.5);
+    if (y2 > EYE_T[iu2] + r2) { c.fillStyle = white(0.72); c.beginPath(); c.arc(-hx * 0.78, y2, r2, 0, TAU); c.fill(); }
+    if (F.sparkle > 0.05) {
+      for (let k = 0; k < 2; k++) {
+        const tw = 0.55 + 0.45 * Math.sin(F.t * (7 + k * 3) + k * 2 + i);
+        twinklePath(c, hx + a * (k ? 0.74 : 0.36), hyc + b * (k ? 0.70 : -0.02), rr * (k ? 0.13 : 0.10) * tw * F.sparkle); c.fillStyle = white(0.95 * F.sparkle); c.fill();
+      }
+    }
+    /* light caught under the lower rim, and the tear line when it wells up */
+    c.beginPath(); c.moveTo(EYE_U[0] * a, EYE_B[0]);
+    for (let k = 1; k <= EN; k++) c.lineTo(EYE_U[k] * a, EYE_B[k]);
+    c.strokeStyle = white(0.20 + 0.42 * F.wet); c.lineWidth = (0.045 + 0.05 * F.wet) * rr * 2; c.stroke();
+    c.restore();
+  }
+  /* the edge of light, which becomes the lash line when the eye shuts */
+  eyePath(c, a);
+  const lw = lerp(0.017, 0.042, shut);
+  c.lineWidth = lw; c.strokeStyle = ink(m, 1, lum, 0.52 + 0.2 * shut); c.stroke();
+  /* a cat's eye ends in a flick at the outer corner, open or shut */
+  if (g.wing) {
+    const io = side < 0 ? 0 : EN, xo = EYE_U[io] * a, yo = (EYE_T[io] + EYE_B[io]) * 0.5, wg = g.wing * e.s;
+    c.beginPath(); c.moveTo(xo - side * a * 0.03, yo + 0.004); c.quadraticCurveTo(xo + side * wg * 0.55, yo - wg * 0.08, xo + side * wg, yo - wg * 0.62);
+    c.lineWidth = Math.max(lw, 0.022); c.stroke();
+  }
+}
+
+/* an owl's eyes sit in rings of feathers */
+function paintDisc(c, F, g) {
+  const m = F.mood, k = 0.5 + 0.5 * Math.min(1, F.glow * 2), E = g.eye;
+  c.lineCap = 'round'; noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    frameAt(c, side * E.x, E.y, E.z - 0.06);
+    const R = E.a * g.disc;
+    c.globalCompositeOperation = 'lighter';
+    const gr = c.createRadialGradient(0, 0, E.a * 1.02, 0, 0, R * 1.12);
+    gr.addColorStop(0, ink(m, 0.12 * k)); gr.addColorStop(1, ink(m, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 1.12, 0, TAU); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    c.strokeStyle = ink(m, 0.42 * k, F.lum, 0.3); c.lineWidth = 0.016; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+    c.strokeStyle = ink(m, 0.26 * k, F.lum, 0.3); c.lineWidth = 0.011; c.beginPath();
+    for (let j = 0; j < 18; j++) { const an = (j * TAU) / 18 + 0.1 * side, cs = Math.cos(an), sn = Math.sin(an); c.moveTo(cs * R * 1.04, sn * R * 1.04); c.lineTo(cs * R * 1.16, sn * R * 1.16); }
+    c.stroke();
+  }
+}
+
+/* ---------- brows: nearest the glass, so they slide the most and shade what is behind them ---------- */
+function paintBrow(c, F, g, i) {
+  const side = i ? 1 : -1, br = F.brows[i], B = g.brow, m = F.mood, kind = B.kind;
+  frameAt(c, side * (g.eye.x - (B.dx || 0)) - side * 0.05 * Math.max(0, br.a), B.y - 0.15 * br.h, B.z);
+  const rot = -side * 0.46 * br.a, cs = Math.cos(rot), sn = Math.sin(rot);
+  c.rotate(rot);
+  const solid = kind === 'blade' || kind === 'feather' || kind === 'ridge';
+  const w = B.w, th = B.th, arch = ({ blade: 0.07, feather: 0.05, ridge: 0.06 }[kind] || 0.035) * (0.5 + br.c) + 0.012, gk = Math.min(1, F.glow + 0.25);
+  const lx = -F.light[0] * 0.04, ly = -F.light[1] * 0.052, sx = lx * cs + ly * sn, sy = -lx * sn + ly * cs;   /* where its shadow falls, in the brow's own frame */
+  const body = ink(m, 1, 0.94 * F.lum, 0.34);
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; noShadow(c);
+  if (solid) {
+    const o = side;
+    let shape, hi;
+    if (kind === 'blade') {
+      /* a blade: blunt by the nose, rising to a peak, tapering to a point. He overacts with these. */
+      const y0 = arch * 0.75, yp = -arch * 1.55;
+      shape = (dx, dy) => {
+        c.beginPath(); c.moveTo(-o * w + dx, y0 - th * 0.52 + dy); c.lineTo(o * w * 0.30 + dx, yp - th * 0.5 + dy); c.lineTo(o * w * 1.15 + dx, arch * 0.5 + dy);
+        c.lineTo(o * w * 0.24 + dx, yp + th * 0.80 + dy); c.lineTo(-o * w + dx, y0 + th * 0.52 + dy); c.closePath();
+      };
+      hi = () => { c.beginPath(); c.moveTo(-o * w * 0.86, y0 - th * 0.30); c.lineTo(o * w * 0.28, yp - th * 0.26); c.lineTo(o * w * 0.86, yp * 0.30 + arch * 0.10); };
+    } else if (kind === 'feather') {
+      /* a sweep of feathers: broad by the beak, each feather ending in a point swept up and out */
+      const yi = arch * 0.5, yo = -arch * 1.1;
+      const top = (q) => lerp(yi - th * 0.6, yo - th * 0.4, q), xq = (q) => lerp(-1.0, 1.0, q) * o * w;
+      shape = (dx, dy) => {
+        c.beginPath(); c.moveTo(-o * w + dx, yi + th * 0.5 + dy); c.lineTo(xq(0) + dx, top(0) + dy);
+        for (let k = 0; k < 3; k++) {
+          const q0 = k / 3, q1 = (k + 1) / 3, tip = k === 2 ? 0.26 : 0.11;
+          c.quadraticCurveTo(xq((q0 + q1) * 0.5) + dx, top((q0 + q1) * 0.5) - th * 0.3 + dy, xq(q1) + o * w * tip + dx, top(q1) - th * (k === 2 ? 0.5 : 0.8) + dy);
+          if (k < 2) c.lineTo(xq(q1) - o * w * 0.03 + dx, top(q1) + th * 0.12 + dy);
+        }
+        c.quadraticCurveTo(o * w * 0.25 + dx, lerp(yi, yo, 0.5) + th * 0.7 + dy, -o * w + dx, yi + th * 0.5 + dy); c.closePath();
+      };
+      hi = () => { c.beginPath(); c.moveTo(-o * w * 0.8, top(0.08) + th * 0.3); c.lineTo(o * w * 0.75, top(0.9) + th * 0.35); };
+    } else {
+      /* a dragon's brow ridge: a row of short spikes */
+      const y0 = arch * 0.5, yp = -arch * 1.1;
+      shape = (dx, dy) => {
+        c.beginPath(); c.moveTo(-o * w + dx, y0 + th * 0.55 + dy); c.lineTo(-o * w + dx, y0 - th * 0.5 + dy);
+        c.lineTo(-o * w * 0.48 + dx, lerp(y0, yp, 0.3) - th * 0.6 + dy); c.lineTo(-o * w * 0.36 + dx, lerp(y0, yp, 0.4) - th * 1.9 + dy);
+        c.lineTo(-o * w * 0.05 + dx, lerp(y0, yp, 0.55) - th * 0.6 + dy); c.lineTo(o * w * 0.12 + dx, lerp(y0, yp, 0.7) - th * 2.1 + dy);
+        c.lineTo(o * w * 0.42 + dx, yp - th * 0.55 + dy); c.lineTo(o * w * 1.2 + dx, yp * 0.35 + dy);
+        c.lineTo(o * w * 0.3 + dx, yp * 0.25 + th * 0.75 + dy); c.closePath();
+      };
+      hi = () => { c.beginPath(); c.moveTo(-o * w * 0.85, y0 - th * 0.25); c.lineTo(o * w * 0.4, yp - th * 0.3); c.lineTo(o * w * 0.95, yp * 0.4); };
+    }
+    shape(sx, sy); c.fillStyle = 'rgba(0,0,0,0.48)'; c.fill(); c.lineWidth = th * 0.5; c.strokeStyle = 'rgba(0,0,0,0.22)'; c.stroke();
+    c.globalCompositeOperation = 'lighter'; shape(0, 0);
+    c.lineWidth = th * 1.9; c.strokeStyle = ink(m, 0.09 * gk); c.stroke(); c.lineWidth = th * 0.95; c.strokeStyle = ink(m, 0.15 * gk); c.stroke();
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = body; c.fill(); c.lineWidth = th * 0.22; c.strokeStyle = body; c.stroke();
+    hi(); c.lineWidth = th * 0.2; c.strokeStyle = white(0.45); c.stroke();
+    return;
+  }
+  /* bar, tuft, dot and arc are all one stroke of light, from a long thin line to a fat little pill */
+  const bar = () => { c.beginPath(); c.moveTo(-w, arch); c.quadraticCurveTo(0, -arch, w, arch); };
+  c.save(); c.translate(sx, sy); bar();
+  c.lineWidth = th * 1.5; c.strokeStyle = 'rgba(0,0,0,0.22)'; c.stroke(); c.lineWidth = th * 1.05; c.strokeStyle = 'rgba(0,0,0,0.40)'; c.stroke(); c.restore();
+  c.globalCompositeOperation = 'lighter'; bar();
+  c.lineWidth = th * 2.7; c.strokeStyle = ink(m, 0.09 * gk); c.stroke(); c.lineWidth = th * 1.75; c.strokeStyle = ink(m, 0.15 * gk); c.stroke();
+  c.globalCompositeOperation = 'source-over';
+  c.lineWidth = th; c.strokeStyle = body; c.stroke();
+  /* a line of light along the top, so it reads as a rounded bar and not a flat mark */
+  if (kind !== 'arc') {
+    c.beginPath(); c.moveTo(-w * 0.7, arch - th * 0.2); c.quadraticCurveTo(0, -arch - th * 0.2, w * 0.7, arch - th * 0.2);
+    c.lineWidth = th * 0.26; c.strokeStyle = white(0.42); c.stroke();
+  }
+}
+
+/* ---------- ears (and horns, tufts, antennae): the farthest layer, so they lag the most ---------- */
+function paintEar(c, F, g, i) {
+  const side = i ? 1 : -1, er = F.ears[i], E = g.ear, m = F.mood, kind = E.kind, k = 0.55 + 0.45 * Math.min(1, F.glow * 2);
+  const o = clamp(er.o, -0.2, 1.3), b = clamp(er.b, -1.3, 1.5), out = Math.max(0, o);
+  const X = (x) => side * x;                                              /* shapes are drawn for the right side and mirrored */
+  c.lineJoin = 'round'; c.lineCap = 'round'; noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  if (kind === 'antenna') {
+    /* a stalk with a light on the end. It droops when the visitor is low, and the light lags and bobs */
+    frameAt(c, side * E.x, E.y, E.z);
+    c.rotate(side * (E.rot + 0.55 * o));
+    const h = E.h * (1 + 0.12 * b), bend = 0.05 + 0.16 * er.d - 0.05 * b;
+    const tx = X(bend * 0.9), ty = -h * (1 - 0.25 * er.d);
+    let gr = c.createLinearGradient(0, 0, tx, ty); gr.addColorStop(0, ink(m, 0.25 * k, F.lum, 0.3)); gr.addColorStop(1, ink(m, 0.95 * k, F.lum, 0.3));
+    c.beginPath(); c.moveTo(0, 0.02); c.quadraticCurveTo(X(0.02), -h * 0.6, tx, ty); c.strokeStyle = gr; c.lineWidth = 0.022; c.stroke();
+    const pr = 0.05 * (1 + 0.12 * Math.sin(F.t * 3.1 + i * 1.7)) * (1 + 0.15 * F.beat);
+    c.globalCompositeOperation = 'lighter';
+    gr = c.createRadialGradient(tx, ty, 0, tx, ty, pr * 3.4); gr.addColorStop(0, ink(m, 0.45 * k)); gr.addColorStop(1, ink(m, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(tx, ty, pr * 3.4, 0, TAU); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    gr = c.createRadialGradient(tx - pr * 0.3, ty - pr * 0.3, pr * 0.1, tx, ty, pr); gr.addColorStop(0, ink(m, 1, 1, 0.6)); gr.addColorStop(1, ink(m, 1, F.lum, 0.15));
+    c.fillStyle = gr; c.beginPath(); c.arc(tx, ty, pr, 0, TAU); c.fill();
+    c.fillStyle = white(0.7); c.beginPath(); c.arc(tx - pr * 0.35, ty - pr * 0.35, pr * 0.28, 0, TAU); c.fill();
+    return;
+  }
+  let h = E.h * (1 + 0.14 * b) * (1 - 0.12 * er.d), w = E.w * (1 + 0.05 * Math.max(0, -b)), path, down = false;
+  if (kind === 'floppy') {
+    /* a puppy's ear hangs from its root: it swings out when he is lively and hangs limp when he is low */
+    down = true;
+    frameAt(c, side * (E.x + 0.03 * out), E.y, E.z);
+    c.rotate(-side * (0.06 + 0.42 * o + 0.30 * Math.max(0, b) - 0.08 * Math.max(0, -b)));
+    h = E.h * (1 - 0.10 * b + 0.10 * er.d); w = E.w;
+    path = () => {
+      c.beginPath(); c.moveTo(X(-w * 0.34), 0); c.quadraticCurveTo(0, -h * 0.08, X(w * 0.34), 0);
+      c.bezierCurveTo(X(w * 0.62), h * 0.30, X(w * 0.58), h * 0.92, X(w * 0.10), h);
+      c.bezierCurveTo(X(-w * 0.38), h * 1.05, X(-w * 0.52), h * 0.50, X(-w * 0.34), 0); c.closePath();
+    };
+  } else {
+    const lift = { cat: [0.11, 0.09], bat: [0.03, 0.02], long: [0.05, 0.03], tuft: [0.05, 0.04], horn: [0.02, 0.01] }[kind] || [0.08, 0.06];
+    frameAt(c, side * (E.x + lift[0] * out), E.y + lift[1] * out, E.z);   /* a flattened ear slides out and down, clear of the brow */
+    c.rotate(side * (E.rot + (kind === 'horn' ? 0.25 : 0.78) * o + 0.10 * Math.max(0, -b)));
+    if (kind === 'horn') { h = E.h * (1 + 0.04 * b); w = E.w; }
+    const tx = side * (0.045 - 0.02 * b + 0.07 * er.d), tr = E.tr || 0.034;
+    if (kind === 'bat') {
+      /* a bat's wing: one long spar and a scalloped trailing edge */
+      path = () => {
+        const s = side;
+        c.beginPath(); c.moveTo(-s * w * 0.42, 0.03); c.quadraticCurveTo(-s * w * 0.40, -h * 0.60, s * w * 0.12, -h);
+        c.quadraticCurveTo(s * w * 0.20, -h * 0.70, s * w * 0.52, -h * 0.62); c.quadraticCurveTo(s * w * 0.30, -h * 0.42, s * w * 0.50, -h * 0.24);
+        c.quadraticCurveTo(s * w * 0.22, -h * 0.14, s * w * 0.30, 0.06);
+      };
+    } else if (kind === 'tuft') {
+      /* a tuft of two feathers, the outer one swept back */
+      path = () => {
+        c.beginPath(); c.moveTo(X(-w * 0.45), 0.03); c.quadraticCurveTo(X(-w * 0.42), -h * 0.5, X(-w * 0.04), -h);
+        c.quadraticCurveTo(X(w * 0.03), -h * 0.64, X(w * 0.13), -h * 0.58); c.quadraticCurveTo(X(w * 0.26), -h * 0.80, X(w * 0.58), -h * 0.88);
+        c.quadraticCurveTo(X(w * 0.36), -h * 0.45, X(w * 0.48), 0.03); c.closePath();
+      };
+    } else if (kind === 'horn') {
+      /* a horn sweeping back and out */
+      path = () => {
+        c.beginPath(); c.moveTo(X(-w * 0.5), 0.02); c.bezierCurveTo(X(-w * 0.52), -h * 0.55, X(w * 0.05), -h * 0.95, X(w * 0.95), -h);
+        c.bezierCurveTo(X(w * 0.25), -h * 0.70, X(w * 0.48), -h * 0.38, X(w * 0.5), 0.02); c.closePath();
+      };
+    } else {
+      /* a cat's ear, or a rabbit's long one with a round tip */
+      path = () => {
+        c.beginPath(); c.moveTo(-w / 2, 0.03); c.quadraticCurveTo(-w * 0.45, -h * 0.62, tx - tr, -h + tr * 1.6);
+        c.quadraticCurveTo(tx, -h - tr * 0.5, tx + tr, -h + tr * 1.6); c.quadraticCurveTo(w * 0.45, -h * 0.62, w / 2, 0.03);
+      };
+    }
+  }
+  const tipY = down ? h : -h, baseY = down ? 0 : 0.05;
+  let gr = c.createLinearGradient(0, tipY, 0, baseY);
+  gr.addColorStop(0, ink(m, 0.34 * k)); gr.addColorStop(0.7, ink(m, 0.10 * k)); gr.addColorStop(1, ink(m, 0.02 * k));
+  path(); c.fillStyle = gr; c.fill();
+  if (kind === 'cat' || kind === 'long' || kind === 'floppy') {
+    /* the inside of the ear, in the deeper colour */
+    c.save();
+    if (kind === 'floppy') { c.translate(0, h * 0.12); c.scale(0.6, 0.78); } else { c.translate(tx_(kind, side, b, er) * 0.5, 0.0); c.scale(kind === 'long' ? 0.46 : 0.54, kind === 'long' ? 0.78 : 0.66); }
+    gr = c.createLinearGradient(0, tipY, 0, baseY); gr.addColorStop(0, ink(F.iris, 0.55 * k, 1, 0.1)); gr.addColorStop(1, ink(F.iris, 0));
+    path(); c.fillStyle = gr; c.fill(); c.restore();
+  } else if (kind === 'bat') {
+    c.strokeStyle = ink(m, 0.28 * k); c.lineWidth = 0.012; c.beginPath();
+    c.moveTo(-side * w * 0.2, 0.0); c.quadraticCurveTo(side * w * 0.1, -h * 0.3, side * w * 0.50, -h * 0.60);
+    c.moveTo(-side * w * 0.2, 0.0); c.quadraticCurveTo(side * w * 0.2, -h * 0.1, side * w * 0.48, -h * 0.24); c.stroke();
+  } else if (kind === 'tuft') {
+    c.strokeStyle = ink(m, 0.3 * k); c.lineWidth = 0.011; c.beginPath();
+    c.moveTo(X(-w * 0.1), 0); c.quadraticCurveTo(X(-w * 0.16), -h * 0.5, X(-w * 0.06), -h * 0.9); c.moveTo(X(w * 0.12), 0); c.quadraticCurveTo(X(w * 0.14), -h * 0.45, X(w * 0.5), -h * 0.82); c.stroke();
+  } else if (kind === 'horn') {
+    /* rings round the horn */
+    c.save(); path(); c.clip();
+    c.strokeStyle = ink(m, 0.42 * k, 1, 0.2); c.lineWidth = 0.014; c.beginPath();
+    for (const q of [0.22, 0.42, 0.62]) { c.moveTo(X(-w * 0.8), -h * q + 0.01); c.lineTo(X(w * 0.9), -h * q - 0.03); }
+    c.stroke(); c.restore();
+  }
+  gr = c.createLinearGradient(0, tipY, 0, baseY);
+  gr.addColorStop(0, ink(m, 0.95 * k, F.lum, 0.3)); gr.addColorStop(0.72, ink(m, 0.5 * k, F.lum, 0.3)); gr.addColorStop(1, ink(m, 0.18 * k, F.lum, 0.3));
+  path(); c.strokeStyle = gr; c.lineWidth = 0.022; c.stroke();
+}
+const tx_ = (kind, side, b, er) => side * (0.045 - 0.02 * b + 0.07 * er.d);
+
+/* ---------- cheeks, whiskers and the marks each one has ---------- */
+function paintCheeks(c, F, g) {
+  const bl = F.blush; if (bl < 0.04) return;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    frameAt(c, side * g.cheek.x, g.cheek.y, g.cheek.z);
+    c.globalCompositeOperation = 'lighter';
+    c.save(); c.scale(1, 0.6);
+    const gr = c.createRadialGradient(0, 0, 0, 0, 0, 0.21); gr.addColorStop(0, ink(ROSE, 0.42 * bl)); gr.addColorStop(1, ink(ROSE, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 0.21, 0, TAU); c.fill(); c.restore();
+    c.globalCompositeOperation = 'source-over';
+    if (bl > 0.25) {
+      c.strokeStyle = ink(ROSE, 0.75 * smooth(0.25, 0.7, bl), 1, 0.25); c.lineWidth = 0.014; c.lineCap = 'round'; c.beginPath();
+      for (let k = -1; k <= 1; k++) { c.moveTo(k * 0.05 + 0.018, -0.03); c.lineTo(k * 0.05 - 0.018, 0.03); }
+      c.stroke();
+    }
+  }
+}
+/* the mark of a long day: a soft crease under each eye */
+function paintBags(c, F, g) {
+  const k = F.bags; if (k < 0.04) return;
+  const E = g.eye;
+  c.lineCap = 'round'; noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    frameAt(c, side * E.x, E.y + E.b * (E.hb || 1) + 0.085, E.z - 0.03);
+    c.beginPath(); c.moveTo(-side * E.a * 0.60, -0.030); c.quadraticCurveTo(-side * E.a * 0.05, 0.040, side * E.a * 0.46, -0.004);
+    c.lineWidth = 0.017; c.strokeStyle = ink(F.mood, 0.62 * k, F.lum, 0.3); c.stroke();
+  }
+}
+function paintWhiskers(c, F, g) {
+  const W = g.whisk, m = F.mood, k = 0.5 + 0.5 * Math.min(1, F.glow * 2);
+  flat(c); c.lineCap = 'round'; noShadow(c);
+  for (let i = 0; i < 6; i++) {
+    const side = i < 3 ? -1 : 1, j0 = (i % 3) - 1, wk = F.whisk[i];
+    if (W.n === 2 && j0 === 0) continue;
+    const j = W.n === 2 ? j0 * 0.6 : j0, L = W.len;
+    const ry = W.y + 0.062 * j, r = proj(side * (W.x + 0.015 * Math.abs(j)), ry, 0.10);
+    const ty = ry + j * (0.13 + 0.07 * F.wf) * (L / 0.5) + 0.15 * F.wd - 0.05 * F.wf + wk[1] * 1.3;
+    const t = proj(side * (W.x + L - 0.05 * Math.abs(j) + 0.04 * F.wf) + wk[0] * 1.3, ty, 0.12 + 0.26 * F.wf);
+    const q = proj(side * (W.x + L * 0.5) + wk[0] * 0.45, (ry + ty) * 0.5 - 0.035 + wk[1] * 0.45, 0.18 + 0.12 * F.wf);
+    const gr = c.createLinearGradient(r.x, r.y, t.x, t.y);
+    gr.addColorStop(0, ink(m, 0.8 * k, 1, 0.4)); gr.addColorStop(1, ink(m, 0.06 * k, 1, 0.4));
+    c.strokeStyle = gr; c.lineWidth = Math.max(0.9, 0.0115 * r.s);
+    c.beginPath(); c.moveTo(r.x, r.y); c.quadraticCurveTo(q.x, q.y, t.x, t.y); c.stroke();
+  }
+}
+/* freckles on a puppy's muzzle, scales on a dragon's cheeks, three lights on a visitor's brow */
+function paintMarks(c, F, g) {
+  const kind = g.marks; if (!kind) return;
+  const m = F.mood, k = 0.5 + 0.5 * Math.min(1, F.glow * 2);
+  noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.lineCap = 'round';
+  if (kind === 'dots3') {
+    frameAt(c, 0, -0.70, 0.12);
+    for (let j = 0; j < 3; j++) {
+      const x = (j - 1) * 0.085, y = j === 1 ? -0.035 : 0, tw = 0.55 + 0.45 * Math.sin(F.t * 2.4 + j * 2.1);
+      c.globalCompositeOperation = 'lighter';
+      const gr = c.createRadialGradient(x, y, 0, x, y, 0.06); gr.addColorStop(0, ink(m, 0.4 * k * tw)); gr.addColorStop(1, ink(m, 0));
+      c.fillStyle = gr; c.beginPath(); c.arc(x, y, 0.06, 0, TAU); c.fill();
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = ink(m, 0.5 + 0.5 * tw, F.lum, 0.4); c.beginPath(); c.arc(x, y, 0.018, 0, TAU); c.fill();
+    }
+    return;
+  }
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    if (kind === 'muzzle') {
+      frameAt(c, side * 0.27, g.mouth.y - 0.01, 0.10);
+      c.fillStyle = ink(m, 0.62 * k, F.lum, 0.3);
+      for (const [x, y] of [[-0.03, -0.02], [0.03, -0.035], [0.012, 0.03]]) { c.beginPath(); c.arc(side * x, y, 0.012, 0, TAU); c.fill(); }
+    } else if (kind === 'scales') {
+      frameAt(c, side * 0.66, 0.15, 0.04);
+      c.strokeStyle = ink(m, 0.45 * k, F.lum, 0.3); c.lineWidth = 0.013; c.beginPath();
+      for (const [x, y] of [[0, 0], [0.07, 0], [0.035, 0.055], [-0.035, 0.055]]) { const xx = side * x; c.moveTo(xx - 0.03, y); c.quadraticCurveTo(xx, y + 0.045, xx + 0.03, y); }
+      c.stroke();
+    }
+  }
+}
+
+/* ---------- nose (or beak) and mouth ---------- */
+function paintNose(c, F, g) {
+  const N = g.nose, m = F.mood, kind = N.kind;
+  const p = frameAt(c, 0, N.y, N.z); LAST.nose = p;
+  noShadow(c); c.globalAlpha = 1;
+  if (kind === 'beak') { paintBeak(c, F, g); LAST.mouth = p; return; }
+  const big = kind === 'dog' ? 1.45 : 1;
+  c.globalCompositeOperation = 'lighter';
+  const gr = c.createRadialGradient(0, 0, 0, 0, 0, 0.14 * big); gr.addColorStop(0, ink(m, 0.36 * Math.min(1, F.glow + 0.3))); gr.addColorStop(1, ink(m, 0));
+  c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 0.14 * big, 0, TAU); c.fill();
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = ink(m, 1, F.lum, 0.3);
+  if (kind === 'diamond') {
+    const s = 0.034 * (1 + 0.06 * Math.sin(F.t * 2.2));
+    c.beginPath(); c.moveTo(0, -s * 1.2); c.quadraticCurveTo(s * 0.5, -s * 0.5, s * 1.2, 0); c.quadraticCurveTo(s * 0.5, s * 0.5, 0, s * 1.2); c.quadraticCurveTo(-s * 0.5, s * 0.5, -s * 1.2, 0); c.quadraticCurveTo(-s * 0.5, -s * 0.5, 0, -s * 1.2); c.fill();
+    c.fillStyle = white(0.55); c.beginPath(); c.ellipse(-0.016, -0.012, 0.009, 0.008, -0.3, 0, TAU); c.fill();
+  } else if (kind === 'cat') {
+    const w = 0.064, h = 0.046;
+    c.beginPath(); c.moveTo(-w, -h * 0.7); c.quadraticCurveTo(0, -h * 1.15, w, -h * 0.7); c.quadraticCurveTo(w * 0.85, h * 0.25, 0, h); c.quadraticCurveTo(-w * 0.85, h * 0.25, -w, -h * 0.7); c.fill();
+    c.fillStyle = white(0.55); c.beginPath(); c.ellipse(-0.016, -0.02, 0.02, 0.008, -0.3, 0, TAU); c.fill();
+  } else if (kind === 'dog') {
+    /* a big soft nose with a shine on it, and two nostrils */
+    const w = 0.105, h = 0.07;
+    c.beginPath(); c.moveTo(-w, -h * 0.45); c.bezierCurveTo(-w, -h * 1.15, w, -h * 1.15, w, -h * 0.45); c.bezierCurveTo(w, h * 0.2, w * 0.32, h, 0, h); c.bezierCurveTo(-w * 0.32, h, -w, h * 0.2, -w, -h * 0.45); c.fill();
+    c.fillStyle = dark(F.iris, 0.75); for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(sd * w * 0.42, h * 0.02, 0.022, 0.013, sd * 0.4, 0, TAU); c.fill(); }
+    c.fillStyle = white(0.6); c.beginPath(); c.ellipse(-w * 0.32, -h * 0.55, 0.03, 0.012, -0.2, 0, TAU); c.fill();
+  } else if (kind === 'bunny') {
+    /* a small soft nose that never stops twitching for long */
+    const tw = Math.sin(F.t * 27) * F.twitch * (Math.sin(F.t * 1.3) > -0.2 ? 1 : 0);
+    c.save(); c.scale(1 + 0.10 * tw, 1 - 0.14 * tw);
+    const w = 0.044, h = 0.032;
+    c.beginPath(); c.moveTo(-w, -h * 0.6); c.quadraticCurveTo(0, -h * 1.2, w, -h * 0.6); c.quadraticCurveTo(w * 0.6, h * 0.5, 0, h); c.quadraticCurveTo(-w * 0.6, h * 0.5, -w, -h * 0.6); c.fill();
+    c.fillStyle = white(0.5); c.beginPath(); c.ellipse(-0.012, -0.014, 0.012, 0.006, -0.3, 0, TAU); c.fill();
+    c.restore();
+  } else if (kind === 'nostril') {
+    /* two slits, lit from inside when it is worked up */
+    const hot = Math.min(1, F.glow);
+    for (const sd of [-1, 1]) {
+      c.save(); c.translate(sd * 0.05, 0); c.rotate(sd * 0.55);
+      c.fillStyle = ink(m, 1, F.lum, 0.3); c.beginPath(); c.ellipse(0, 0, 0.03, 0.013, 0, 0, TAU); c.fill();
+      c.fillStyle = dark(F.iris, 0.9 - 0.5 * hot); c.beginPath(); c.ellipse(0, 0.001, 0.02, 0.006, 0, 0, TAU); c.fill();
+      c.restore();
+    }
+  } else if (kind === 'dots') {
+    for (const sd of [-1, 1]) { c.beginPath(); c.arc(sd * 0.026, 0, 0.011, 0, TAU); c.fill(); }
+  }
+}
+/* an owl's beak: a hooked upper half over a smaller lower one that drops when it calls. It has no smile of its own,
+   so the feathers either side of it lift or fall instead. */
+function paintBeak(c, F, g) {
+  const mo = F.mouth, m = F.mood, N = g.nose, bw = N.w, bh = N.h, s = mo.smile;
+  const gap = Math.max(0, Math.max(mo.open, mo.pucker * 0.2) - 0.04) * bh * 0.95;
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.globalCompositeOperation = 'lighter';
+  let gr = c.createRadialGradient(0, bh * 0.3, 0, 0, bh * 0.3, bh * 1.3); gr.addColorStop(0, ink(m, 0.3 * Math.min(1, F.glow + 0.3))); gr.addColorStop(1, ink(m, 0));
+  c.fillStyle = gr; c.beginPath(); c.arc(0, bh * 0.3, bh * 1.3, 0, TAU); c.fill();
+  c.globalCompositeOperation = 'source-over';
+  if (gap > 0.004) {
+    c.beginPath(); c.moveTo(-bw * 0.72, bh * 0.10); c.lineTo(bw * 0.72, bh * 0.10); c.lineTo(0, bh * 0.60 + gap * 1.05); c.closePath();
+    c.fillStyle = dark(F.iris, 1); c.fill();
+    if (mo.tongue > 0.2) { c.fillStyle = ink(ROSE, 0.9, 0.9); c.beginPath(); c.ellipse(0, bh * 0.45 + gap * 0.6, bw * 0.28, gap * 0.35 + 0.01, 0, 0, TAU); c.fill(); }
+    c.beginPath(); c.moveTo(-bw * 0.6, bh * 0.30 + gap); c.quadraticCurveTo(0, bh * 0.22 + gap, bw * 0.6, bh * 0.30 + gap); c.lineTo(0, bh * 0.80 + gap); c.closePath();
+    c.fillStyle = ink(m, 1, 0.8 * F.lum, 0.22); c.fill(); c.lineWidth = 0.012; c.strokeStyle = ink(m, 1, F.lum, 0.45); c.stroke();
+  }
+  const up = () => { c.beginPath(); c.moveTo(-bw, -bh * 0.10); c.quadraticCurveTo(0, -bh * 0.42, bw, -bh * 0.10); c.quadraticCurveTo(bw * 0.62, bh * 0.55, 0, bh); c.quadraticCurveTo(-bw * 0.62, bh * 0.55, -bw, -bh * 0.10); c.closePath(); };
+  gr = c.createLinearGradient(0, -bh * 0.3, 0, bh); gr.addColorStop(0, ink(m, 1, F.lum, 0.45)); gr.addColorStop(1, ink(m, 1, 0.85 * F.lum, 0.12));
+  up(); c.fillStyle = gr; c.fill(); c.lineWidth = 0.014; c.strokeStyle = ink(m, 1, F.lum, 0.55); c.stroke();
+  c.beginPath(); c.moveTo(0, -bh * 0.2); c.quadraticCurveTo(bw * 0.06, bh * 0.4, 0, bh * 0.86); c.lineWidth = 0.009; c.strokeStyle = dark(F.iris, 0.35); c.stroke();
+  c.fillStyle = white(0.55); c.beginPath(); c.ellipse(-bw * 0.42, -bh * 0.06, bw * 0.24, bh * 0.07, -0.4, 0, TAU); c.fill();
+  const sm = smooth(0.12, 0.5, Math.abs(s));
+  if (sm > 0.01) {
+    c.lineWidth = 0.016; c.strokeStyle = ink(m, 0.8 * sm, F.lum, 0.4);
+    for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * (bw + 0.035), bh * 0.12); c.quadraticCurveTo(sd * (bw + 0.08), bh * 0.12 + 0.04 * s, sd * (bw + 0.12), bh * 0.12 - 0.05 * s); c.stroke(); }
+  }
+}
+function strokeLight(c, F, dpx, lw) {
+  const gk = Math.min(1, F.glow + 0.3);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.globalCompositeOperation = 'lighter';
+  c.lineWidth = lw * 3.5; c.strokeStyle = ink(F.mood, 0.085 * gk); c.stroke();
+  c.lineWidth = lw * 2.15; c.strokeStyle = ink(F.mood, 0.14 * gk); c.stroke();
+  c.globalCompositeOperation = 'source-over';
+  c.lineWidth = lw; c.strokeStyle = ink(F.mood, 1, F.lum, 0.4); c.stroke();
+}
+function paintTongue(c, x, y, rx, ry) {
+  const gr = c.createLinearGradient(0, y - ry, 0, y + ry); gr.addColorStop(0, ink(ROSE, 1, 1.0, 0.18)); gr.addColorStop(1, ink(ROSE, 1, 0.72));
+  c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
+  c.fillStyle = white(0.35); c.beginPath(); c.ellipse(x - rx * 0.3, y - ry * 0.45, rx * 0.3, ry * 0.16, -0.2, 0, TAU); c.fill();
+}
+const cub = (a, b, c2, d, t) => { const r = 1 - t; return r * r * r * a + 3 * r * r * t * b + 3 * r * t * t * c2 + t * t * t * d; };
+/* the ":3" mouth of a cat, a puppy and a rabbit. The upper lip is two curls hanging from the line under the nose.
+   A smile lifts their outer ends, a frown flattens them into a droop. When it opens, a round jaw drops below the curls. */
+function paintMouthCat(c, F, g) {
+  const mo = F.mouth, m = F.mood, t = F.t, M = g.mouth, st = M.style;
+  const p = frameAt(c, 0, M.y, M.z), dpx = p.s * V.scale; LAST.mouth = p;
+  const s = mo.smile, sp = Math.max(0, s), sn = Math.max(0, -s);
+  const W = M.w * mo.wide * (1 - 0.45 * mo.pucker) * (1 + 0.15 * sp);
+  const j = mo.wob * 0.10 * W;
+  const lobe = W * (0.30 + 0.06 * sp) * (1 - 0.85 * sn);
+  const cyB = W * (0.10 - 0.44 * sp * (1 - 0.5 * smooth(0.1, 0.7, mo.open)) + 0.62 * sn), cyl = cyB + j * Math.sin(t * 23), cyr = cyB + j * Math.sin(t * 19 + 2);
+  const curl = (sd, cy) => [0, sd * W * 0.05, sd * W * 0.74, sd * W, 0, lobe * 1.2, lobe * 1.2 + j * 0.6 * Math.sin(t * 29 + sd), cy];
+  const Lc = curl(-1, cyl), Rc = curl(1, cyr);
+  const at = (C, q) => [cub(C[0], C[1], C[2], C[3], q), cub(C[4], C[5], C[6], C[7], q)];
+  const lw = st === 'bunny' ? 0.026 : 0.031;
+  /* a sliver of a gap reads as a stray line, so below a small opening the mouth is simply shut */
+  const open = Math.max(0, Math.max(mo.open, mo.pucker * 0.2) - 0.05) * 1.06, oa = smooth(0, 0.05, open);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  /* the line from nose to mouth */
+  c.beginPath(); c.moveTo(0, g.nose.y - M.y + (g.nose.drop || 0.05)); c.lineTo(0, 0); c.lineCap = 'round'; c.lineWidth = lw * 0.8; c.strokeStyle = ink(m, 0.7, F.lum, 0.4); c.stroke();
+  if (open > 0.004) {
+    const q = lerp(0.62, 0.8, smooth(0.1, 0.8, open)), A = at(Lc, q), Bp = at(Rc, q), H = open * W * (st === 'dog' ? 1.7 : 1.5);
+    const ay = Math.max(A[1], Bp[1]), yJ = ay + H, ax = (Bp[0] - A[0]) * 0.5;
+    const opening = () => {
+      c.beginPath(); c.moveTo(A[0], A[1]);
+      for (let k = 1; k <= 10; k++) { const P = at(Lc, q * (1 - k / 10)); c.lineTo(P[0], P[1]); }
+      for (let k = 1; k <= 10; k++) { const P = at(Rc, (q * k) / 10); c.lineTo(P[0], P[1]); }
+      c.bezierCurveTo(Bp[0] + ax * 0.12, ay + H * 1.3, A[0] - ax * 0.12, ay + H * 1.3, A[0], A[1]); c.closePath();
+    };
+    c.globalAlpha = oa; opening();
+    let gr = c.createLinearGradient(0, 0, 0, yJ); gr.addColorStop(0, dark(F.iris, 1)); gr.addColorStop(1, ink(F.iris, 1, 0.22));
+    c.fillStyle = gr; c.fill();
+    c.save(); c.clip();
+    if (mo.tongue > 0.02 || open > 0.4) paintTongue(c, 0, yJ - H * 0.05, ax * 0.68, H * 0.5);
+    if (st === 'cat') {                                                   /* two small fangs at the top, when it opens wide */
+      const fv = smooth(0.3, 0.65, open) * 0.85 * (1 - mo.teeth);
+      if (fv > 0.05) { c.fillStyle = ink(m, fv, 1, 0.82); for (const sd of [-1, 1]) { const P = at(sd < 0 ? Lc : Rc, 0.5); c.beginPath(); c.moveTo(P[0] - W * 0.08, P[1] - W * 0.08); c.lineTo(P[0] + W * 0.08, P[1] - W * 0.04); c.lineTo(P[0] + sd * W * 0.02, P[1] + W * 0.2); c.closePath(); c.fill(); } }
+    }
+    gr = c.createLinearGradient(0, 0, 0, W * 0.9); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(-W * 2, -W, W * 4, W * 3);
+    c.restore();
+    c.beginPath(); c.moveTo(Bp[0], Bp[1]); c.bezierCurveTo(Bp[0] + ax * 0.12, ay + H * 1.3, A[0] - ax * 0.12, ay + H * 1.3, A[0], A[1]); strokeLight(c, F, dpx, lw);
+    if (mo.tongue > 0.3 && open > 0.12) {                                 /* tongue out */
+      const tw = ax * (st === 'dog' ? 0.62 : 0.48), tl = W * (st === 'dog' ? 1.3 : 1.0) * (mo.tongue - 0.3), y0 = yJ - W * 0.08;
+      c.beginPath(); c.moveTo(-tw, y0); c.bezierCurveTo(-tw, y0 + tl * 1.5, tw, y0 + tl * 1.5, tw, y0); c.closePath();
+      const gr2 = c.createLinearGradient(0, y0, 0, y0 + tl * 1.2); gr2.addColorStop(0, ink(ROSE, 1, 0.8)); gr2.addColorStop(1, ink(ROSE, 1, 1, 0.2));
+      c.fillStyle = gr2; c.fill();
+      c.beginPath(); c.moveTo(0, y0 + tl * 0.15); c.lineTo(0, y0 + tl * 0.75); c.lineWidth = 0.012; c.strokeStyle = ink(ROSE, 0.6, 0.55); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  /* the upper lip, drawn last so it sits over the opening */
+  c.beginPath(); c.moveTo(Lc[3], Lc[7]); c.bezierCurveTo(Lc[2], Lc[6], Lc[1], Lc[5], 0, 0); c.bezierCurveTo(Rc[1], Rc[5], Rc[2], Rc[6], Rc[3], Rc[7]);
+  strokeLight(c, F, dpx, lw);
+  if (st === 'bunny') {
+    /* buck teeth, just showing under the lip */
+    const ty = lobe * 0.55, th2 = W * 0.42 + open * W * 0.2, tw = W * 0.2;
+    c.fillStyle = ink(m, 1, 1, 0.8); c.strokeStyle = ink(m, 0.9, F.lum, 0.3); c.lineWidth = 0.008;
+    c.beginPath(); c.moveTo(-tw, ty); c.lineTo(-tw, ty + th2 - 0.01); c.quadraticCurveTo(-tw, ty + th2, -tw + 0.01, ty + th2); c.lineTo(tw - 0.01, ty + th2); c.quadraticCurveTo(tw, ty + th2, tw, ty + th2 - 0.01); c.lineTo(tw, ty); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(0, ty + 0.004); c.lineTo(0, ty + th2 - 0.004); c.stroke();
+  }
+  if (mo.teeth > 0.05) {                                                /* bared fangs, under a scowl or in a hiss */
+    c.fillStyle = ink(m, mo.teeth, 1, 0.86);
+    for (const sd of [-1, 1]) { const P = at(sd < 0 ? Lc : Rc, 0.55), fl = W * 0.36 * mo.teeth; c.beginPath(); c.moveTo(P[0] - W * 0.10, P[1] - W * 0.03); c.lineTo(P[0] + W * 0.10, P[1] + W * 0.01); c.lineTo(P[0] + sd * W * 0.02, P[1] + fl); c.closePath(); c.fill(); }
+  }
+}
+/* lips as a peak above and a peak below the corners: Toto, the dragon, the visitor. A pucker parts them into an "o". */
+function paintMouthToto(c, F, g) {
+  const mo = F.mouth, m = F.mood, t = F.t, M = g.mouth, fangs = M.fangs;
+  const p = frameAt(c, 0, M.y, M.z), dpx = p.s * V.scale; LAST.mouth = p;
+  const s = mo.smile, pk = mo.pucker, rd = smooth(0, 0.6, pk);
+  const W = M.w * mo.wide * Math.max(0.3, 1 - 1.3 * pk), j = mo.wob * 0.11 * W, sk = 0.11 * W * mo.smirk;   /* smirk: one corner a touch higher */
+  const cyl = -0.26 * W * s + sk + j * Math.sin(t * 23), cyr = -0.26 * W * s - sk + j * Math.sin(t * 19 + 2), cy = (cyl + cyr) * 0.5;
+  const ky = cy + 0.92 * W * s + j * 0.7 * Math.sin(t * 29 + 1);
+  const open = Math.max(0, Math.max(mo.open, pk * 0.3) - 0.05) * 1.06, oa = smooth(0, 0.05, open), lw = fangs === 'none' ? 0.028 : 0.033;
+  const uP = (open > 0.004 ? (0.92 * W * s * (1 - 0.7 * Math.min(1, open * 2.2)) - open * 0.12 * W) * 0.5 : (ky - cy) * 0.5) - pk * W * 0.9 * oa;
+  const lP = (ky - cy) * 0.5 + open * W + pk * W * oa;
+  const ax = W * lerp(1 / 3, 0.95, rd), cU = cy + uP / 0.75, cL = cy + lP / 0.75;
+  const lipY = (q) => { const r = 1 - q; return cyl * r * r * r + 3 * cU * r * q * (r + q) + cyr * q * q * q; };
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  if (open > 0.004) {
+    const outline = () => { c.beginPath(); c.moveTo(-W, cyl); c.bezierCurveTo(-ax, cU, ax, cU, W, cyr); c.bezierCurveTo(ax, cL, -ax, cL, -W, cyl); c.closePath(); };
+    c.globalAlpha = oa; outline();
+    let gr = c.createLinearGradient(0, cy, 0, cy + Math.max(0.01, lP)); gr.addColorStop(0, dark(F.iris, 1)); gr.addColorStop(1, ink(F.iris, 1, 0.2));
+    c.fillStyle = gr; c.fill();
+    c.save(); c.clip();
+    if (mo.teeth > 0.25 && fangs === 'vamp') {                           /* clenched: a droid's grille */
+      c.fillStyle = ink(m, 0.9 * mo.teeth, 1, 0.7);
+      for (let k = -4; k <= 4; k++) c.fillRect(k * W * 0.27 - W * 0.105, -W * 2, W * 0.21, W * 4);
+    } else if (mo.teeth > 0.25 && fangs === 'dragon') {                  /* a row of jagged teeth, top and bottom */
+      c.fillStyle = ink(m, 0.95 * mo.teeth, 1, 0.75);
+      const yt = cy + Math.min(0, uP) * 0.6, yb = cy + lP * 0.9;
+      c.beginPath(); for (let k = -5; k <= 5; k++) { const x = k * W * 0.18; c.moveTo(x - W * 0.08, yt - W * 0.3); c.lineTo(x + W * 0.08, yt - W * 0.3); c.lineTo(x, yt + W * 0.16 * mo.teeth); } c.fill();
+      c.beginPath(); for (let k = -5; k <= 5; k++) { const x = (k + 0.5) * W * 0.18; c.moveTo(x - W * 0.08, yb + W * 0.3); c.lineTo(x + W * 0.08, yb + W * 0.3); c.lineTo(x, yb - W * 0.14 * mo.teeth); } c.fill();
+    } else if (mo.tongue > 0.02 || open > 0.45) paintTongue(c, 0, cy + lP + W * 0.1, W * 0.46, open * W * 0.62);
+    const y0 = cy + Math.min(0, uP);
+    gr = c.createLinearGradient(0, y0, 0, y0 + W * 0.8); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(-W * 2, -W * 2, W * 4, W * 5);
+    c.restore(); c.globalAlpha = 1;
+    outline(); strokeLight(c, F, dpx, lw);
+  } else { c.beginPath(); c.moveTo(-W, cyl); c.bezierCurveTo(-ax, cU, ax, cU, W, cyr); strokeLight(c, F, dpx, lw); }
+  if (fangs === 'none') return;
+  /* fangs whose tips never quite go away. The one under the raised corner of a half smile shows more;
+     a small "o" of a mouth hides them, a gasp does not. */
+  const hid = 1 - smooth(0.1, 0.45, pk) * (1 - smooth(0.3, 0.6, open));
+  const big = Math.max(smooth(0.05, 0.2, open), smooth(0.5, 0.9, s) * 0.95, mo.teeth * 0.9);
+  const dr = fangs === 'dragon', x0 = dr ? 0.50 : 0.32, x1 = dr ? 0.66 : 0.53, xt = dr ? 0.57 : 0.43;
+  for (const sd of [-1, 1]) {
+    const k = Math.max(big, sd * mo.smirk > 0 ? 0.85 * Math.abs(mo.smirk) : 0), v = hid * (0.7 + 0.3 * k);
+    if (v < 0.04) continue;
+    const fl = W * (dr ? 0.8 : 1) * (0.12 + k * (0.10 + 0.14 * smooth(0.05, 0.4, open) + 0.08 * mo.teeth)), yy = lipY(sd > 0 ? 0.5 + xt * 0.5 + 0.0 : 0.5 - xt * 0.5);
+    c.fillStyle = ink(m, v, 1, 0.86);
+    c.beginPath(); c.moveTo(sd * W * x0, yy - 0.012); c.lineTo(sd * W * x1, yy - 0.012 - W * 0.02); c.lineTo(sd * W * xt, yy + fl); c.closePath(); c.fill();
+  }
+}
+
+/* ---------- the whole face, back to front ---------- */
+function paintFace(c, F) {
+  const g = GEO[F.ch];
+  F.lum = 0.5 + 0.5 * smooth(0, 0.4, F.glow);
+  paintPools(c, F, g);
+  paintEar(c, F, g, 0); paintEar(c, F, g, 1);
+  if (g.disc) paintDisc(c, F, g);
+  paintCheeks(c, F, g); paintBags(c, F, g); paintMarks(c, F, g);
+  if (g.whisk) paintWhiskers(c, F, g);
+  if (g.mouth.kind === 'cat') paintMouthCat(c, F, g); else if (g.mouth.kind === 'toto') paintMouthToto(c, F, g);
+  paintNose(c, F, g);
+  paintEye(c, F, g.eye, 0); paintEye(c, F, g.eye, 1);
+  paintBrow(c, F, g, 0); paintBrow(c, F, g, 1);
+  flat(c); noShadow(c); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- life: feelings, attention, reflexes, and the rig that turns them into a face ---------- */
+const S = {
+  ch: 'meow', t: 0, w: {}, dom: 'neutral', domT: 0, pinned: null,
+  drives: { curious: 0.3, love: 0, angry: 0, excited: 0.55, scared: 0, happy: 0.5, sad: 0, playful: 0.15 },
+  energy: 0.8, bond: 0.2, asleep: false, sleepT: 0, idleT: 0, cause: { excited: 'saying hello' },
+  acts: [], P: Object.assign({}, NEUTRAL), behT: 2, tiltSide: 1, quiz: 1,
+  breathPh: 0, bouncePh: 0, purr: 0, pant: 0, pupil: 0.5, mood: [0.4, 0.9, 0.8], iris: [0.4, 0.9, 0.8],
+  enter: 1, switching: null, calm: false, tired: 0,
+  sinceUser: 0, met: false, pokes: 0, boops: 0, press: 0, curtain: 0, petAcc: 0, dtLast: 0.016, shake: 0, streak: 0, streakDir: 1, ambT: 1, flicks: 0,
+};
+EMOS.forEach((e) => { S.w[e] = e === 'neutral' ? 1 : 0; });
+
+/* the face rig: a handful of springs. Nothing here moves the robot; the robot's motion pushes these. */
+const RIG = {
+  tx: new Spr(0, 8, 0.55), ty: new Spr(0, 8, 0.55), roll: new Spr(0, 9, 0.5), lean: new Spr(0, 9, 0.55),
+  dx: new Spr(0, 11, 0.5), dy: new Spr(0, 11, 0.5), px: new Spr(0, 6.5, 0.42), py: new Spr(0, 6.5, 0.42),
+  sq: 0, lx: -0.45, ly: -0.6, avx: 0, avr: 0, ay: 0,
+  ear: [{ o: new Spr(0, 15, 0.32), b: new Spr(0.3, 15, 0.32) }, { o: new Spr(0, 15, 0.32), b: new Spr(0.3, 15, 0.32) }],
+  whisk: [],
+};
+for (let i = 0; i < 6; i++) RIG.whisk.push({ x: new Spr(0, 11, 0.22), y: new Spr(0, 11, 0.22) });
+
+const RB = { v: 0, w: 0, a: 0, alpha: 0, heading: 0, x: 0, y: 0, pitch: 0, roll: 0, lift: 0, liftV: 0,
+  joy: [0, 0], joyOn: false, ext: null, extUp: false, script: null, wander: false, wanderT: 0, wv: 0, ww: 0, spin: 0, moving: false, stillT: 9, speedT: 0, frenzy: 0, trail: [] };
+const TILT = { pitch: 0, roll: 0, live: false };
+/* pointer, in face units: x right, y down, measured from the middle of the face */
+const PT = { down: false, id: null, x: 0, y: 0, sx: 0, sy: 0, t0: 0, moved: 0, speed: 0, lastT: 0, lastX: 0, lastY: 0, zone: null, linger: 0,
+  hoverT: 99, fx: 0, fy: 0, holdT: 0, taps: [], petT: 9, type: 'mouse', fast: 0, pendingPoke: null };
+/* gaze target: [x, y, distance in front of the face]. The viewer sits about four face-widths away; a fingertip is on the glass. */
+const USER = [0, -0.12, 4];
+const G = { cur: USER.slice(), from: USER.slice(), to: USER.slice(), st: 1, dur: 0.06, fixP: USER.slice(), fixUntil: 0, fixPursuit: null,
+  okn: 0, micro: [0, 0], microT: 0.6, key: 'user', out: [0, 0], eyes: [[0, 0], [0, 0]] };
+const B = { phase: 0, t: 0, next: 1.4, val: 0, slow: 1 };
+const Z = { on: false, t: 0, i: 0, segT: 0, pts: [], rest: 0, mode: '', dir: 1, ride: false, moved: 0 };
+const fx = {};
+const FXK = ['lidU', 'lidL', 'meet', 'slant', 'eyeS', 'pupil', 'heart', 'sparkle', 'browH', 'browA', 'smile', 'mOpen', 'mWide', 'pucker', 'tongue', 'teeth', 'wob', 'blush',
+  'earF', 'earO', 'tilt', 'look', 'lean', 'hx', 'hy', 'sq', 'tremble', 'bounce', 'turn', 'roll', 'closeL', 'closeR', 'dizzy', 'follow', 'gx', 'gy'];
+function fxReset() { for (const k of FXK) fx[k] = 0; }
+fxReset();
+
+const C = () => CHARS[S.ch];
+
+/* ---------- feelings ---------- */
+function feel(k, amt, cause) {
+  const c = C();
+  if (k === 'scared') amt *= c.fearK;
+  if (k === 'angry') amt *= c.angerK;
+  S.drives[k] = clamp(S.drives[k] + amt, 0, 1.4);
+  if ((k === 'scared' || k === 'angry') && amt > 0.25) S.drives.curious *= 0.35;   /* a fright leaves no room for curiosity */
+  if (cause && amt > 0) S.cause[k] = cause;
+}
+const calmDown = (k, amt) => { S.drives[k] = Math.max(0, S.drives[k] - amt); };
+const touched = () => { S.idleT = 0; };
+const CAPTION = { neutral: 'at ease', curious: 'something caught its eye', love: 'purring', angry: 'had enough', excited: 'full of beans', scared: 'that was sudden',
+  tired: 'fighting sleep', happy: 'content', sad: 'feeling low', zoomies: 'bursting with energy', sleep: 'dreaming' };
+const CAPTIONS = {
+  meow: CAPTION,
+  toto: Object.assign({}, CAPTION, { neutral: 'standing by', curious: 'intrigued', love: 'humming', angry: 'this is an outrage', excited: 'positively thrilled', scared: 'most alarming', tired: 'running low', happy: 'rather pleased', sad: 'brooding', sleep: 'recharging' }),
+  pip: Object.assign({}, CAPTION, { neutral: 'tail going', curious: 'sniffing the air', love: 'adores you', angry: 'grumbling', excited: 'can hardly sit still', scared: 'ears back', tired: 'snoozy', happy: 'good dog', sad: 'puppy eyes', zoomies: 'tearing about', sleep: 'chasing rabbits' }),
+  clover: Object.assign({}, CAPTION, { neutral: 'nose twitching', curious: 'ears up', love: 'nuzzling', angry: 'stamping a foot', excited: 'binkying', scared: 'frozen still', tired: 'drowsy', happy: 'content', sad: 'droopy ears', zoomies: 'racing laps', sleep: 'dreaming of clover' }),
+  hoot: Object.assign({}, CAPTION, { neutral: 'keeping watch', curious: 'head on one side', love: 'fond of you', angry: 'feathers ruffled', excited: 'all a-flutter', scared: 'startled', tired: 'it is daytime', happy: 'wise and content', sad: 'downcast', zoomies: 'swooping about', sleep: 'roosting' }),
+  cinder: Object.assign({}, CAPTION, { neutral: 'smouldering', curious: 'sniffing for treasure', love: 'warm all over', angry: 'breathing smoke', excited: 'fired up', scared: 'flame flickering', tired: 'embers low', happy: 'basking', sad: 'cooling off', zoomies: 'in a blaze', sleep: 'banked for the night' }),
+  zib: Object.assign({}, CAPTION, { neutral: 'observing', curious: 'scanning', love: 'signal received', angry: 'all static', excited: 'beep boop', scared: 'shields up', tired: 'low power', happy: 'friendly signals', sad: 'far from home', zoomies: 'warp speed', sleep: 'on standby' }),
+};
+const FACE_EXTRAS = [
+  { id: 'volta', base: 'toto', label: 'Volta', eye: { a: 0.37, b: 0.23, n: 5 }, light: [0.77, 0.95, 0.36], iris: [0.30, 0.56, 0.04] },
+  { id: 'relay', base: 'toto', label: 'Relay', eye: { a: 0.27, b: 0.29, n: 2 }, light: [0.45, 0.83, 1.0], iris: [0.08, 0.42, 0.69] },
+  { id: 'wisp', base: 'zib', label: 'Wisp', eye: { a: 0.29, b: 0.32, z: 0.12 }, light: [0.71, 0.87, 1.0], iris: [0.41, 0.60, 0.92] },
+  { id: 'ember_spirit', base: 'zib', label: 'Ember Spirit', eye: { a: 0.32, b: 0.24, tilt: 0.12 }, light: [1.0, 0.61, 0.72], iris: [0.90, 0.40, 0.24] },
+];
+for (const face of FACE_EXTRAS) {
+  const { id, base, label, eye, light, iris } = face;
+  const palette = PALETTE[base];
+  CHARS[id] = { ...CHARS[base], label };
+  GEO[id] = { ...GEO[base], eye: { ...GEO[base].eye, ...eye } };
+  PALETTE[id] = { ...palette, mood: { ...palette.mood, neutral: light, happy: light }, iris: { ...palette.iris, neutral: iris, happy: iris } };
+  POSES_FOR[id] = POSES_FOR[base];
+  CAPTIONS[id] = CAPTIONS[base];
+}
+const captionText = () => EMO_LABEL[S.dom] + ' · ' + (S.cause[S.dom] || CAPTIONS[S.ch][S.dom]);
+const hasAct = (n) => S.acts.some((a) => a.name === n);
+
+function fallAsleep() { S.asleep = true; S.sleepT = 0; S.cause.sleep = C().sleepWord; }
+function wake(how) {
+  if (!S.asleep) return;
+  S.asleep = false; S.behT = 1.5;
+  if (how === 'rested') { act('stretch'); feel('happy', 0.55, 'had a good nap'); S.drives.playful += 0.8; }
+  else if (how === 'gentle') { act('wakeBlink'); feel('curious', 0.45, 'you woke it gently'); S.energy = Math.max(S.energy, 0.5); }
+  else { act('startle'); feel('angry', 0.5, 'woken up rudely'); feel('scared', 0.25, 'woken up rudely'); S.energy = Math.max(S.energy, 0.45); }
+}
+function onDomChange(from, to) {
+  S.behT = rnd(1.2, 2.2);
+  if (from === 'scared' && to !== 'angry' && to !== 'zoomies' && to !== 'sleep') act('sigh');
+  if (to === 'curious') { emote('?'); S.tiltSide = Math.random() < 0.5 ? 1 : -1; sfx('curious'); }
+  else if (to === 'scared') { if (!hasAct('startle')) act('startle'); sfx('scared'); }
+  else if (to === 'angry') { act('huff'); sfx('angry'); }
+  else if (to === 'excited') { burst('spark', 7); sfx('excited'); }
+  else if (to === 'love') { act('slowBlink'); sfx('love'); }
+  else if (to === 'sad') { act('sigh'); sfx('sad'); }
+  else if (to === 'tired') { act('yawn'); sfx('tired'); }
+  else if (to === 'happy') { if (from !== 'zoomies') act('happyClose'); sfx('happy'); }
+  else if (to === 'sleep') { sfx('sleep'); }
+}
+function updateAffect(dt) {
+  const c = C(), d = S.drives;
+  const dec = (k, tau) => { d[k] *= Math.exp(-dt / tau); };
+  dec('curious', 6); dec('love', 13); dec('angry', c.angerTau); dec('excited', 5.5); dec('scared', c.fearTau); dec('happy', 20); dec('sad', 16);
+  S.idleT += dt;
+  const arousal = d.excited * 0.8 + d.scared * 0.6 + d.angry * 0.5 + (Z.on ? 1.5 : 0);
+  if (S.asleep) { S.energy = Math.min(1, S.energy + dt / 20); S.sleepT += dt; }
+  else S.energy = Math.max(0, S.energy - (dt / (240 * c.stamina)) * (1 + arousal));
+  S.tired = smooth(0.42, 0.12, S.energy);
+  if (!S.asleep && !Z.on && !S.pinned) {
+    if (S.energy > 0.5 && S.idleT > 12) d.playful += (dt / 26) * c.play;
+    if (S.idleT > 38 && S.energy > 0.3) feel('sad', (dt / 28) * (0.4 + S.bond), 'nobody is playing');
+  }
+  S.bond = clamp(S.bond + (d.love > 0.5 ? dt / 40 : -dt / 600), 0, 1);
+  S.purr = damp(S.purr, clamp(S.w.love * 1.1 + (PT.petT < 0.5 ? 0.5 : 0)) * (S.asleep ? 0.3 : 1), 4, dt);
+  S.pant = Math.max(0, S.pant - dt);
+  Z.rest = Math.max(0, Z.rest - dt);
+
+  let dom;
+  if (S.pinned) {
+    dom = S.pinned;
+    if (dom === 'tired') {
+      if (!S.asleep && S.domT > 11 && S.dom === 'tired' && !PT.down) fallAsleep();
+      if (S.asleep) dom = 'sleep';
+    } else if (S.asleep) S.asleep = false;
+    if (dom === 'zoomies' && !Z.on && Z.rest <= 0) startZoom(false);
+  } else if (Z.on) dom = 'zoomies';
+  else if (S.asleep) {
+    dom = 'sleep';
+    if (S.energy > 0.97) { wake('rested'); dom = S.dom; }
+  } else {
+    if (S.tired > 0.92 && S.dom === 'tired' && S.domT > 6 && !PT.down && RB.stillT > 2) { fallAsleep(); dom = 'sleep'; }
+    else if (d.playful >= 1 && !PT.down && d.scared < 0.3 && d.angry < 0.3 && S.energy > 0.3 && !S.calm) { startZoom(false); dom = 'zoomies'; }
+    else {
+      const sc = { scared: d.scared * 1.3, angry: d.angry * 1.15, love: d.love, excited: d.excited, curious: d.curious * 0.9, tired: S.tired * 1.05, sad: d.sad, happy: d.happy * 0.8, neutral: 0.24 };
+      let best = 'neutral';
+      for (const k in sc) if (sc[k] > sc[best]) best = k;
+      const cur = sc[S.dom] === undefined ? -1 : sc[S.dom];
+      const urgent = best === 'scared' || best === 'angry';
+      dom = (best !== S.dom && (urgent || S.domT > 1.0) && sc[best] > cur + (urgent ? 0.04 : 0.1)) || cur < 0 ? best : S.dom;
+    }
+  }
+  if (dom !== S.dom) { const from = S.dom; S.dom = dom; S.domT = 0; onDomChange(from, dom); } else S.domT += dt;
+  const RATE = { scared: 9, angry: 6, excited: 6, zoomies: 8, curious: 5, love: 3, happy: 3, sad: 1.6, tired: 1.3, sleep: 1.1, neutral: 2.5 };
+  let sum = 0;
+  for (const e of EMOS) { S.w[e] = damp(S.w[e], e === S.dom ? 1 : 0, RATE[S.dom], dt); sum += S.w[e]; }
+  const P = S.P;
+  const PS = POSES_FOR[S.ch];
+  for (const k of POSE_KEYS) { let v = 0; for (const e of EMOS) v += S.w[e] * PS[e][k]; P[k] = v / sum; }
+  const pal = PALETTE[S.ch];
+  let mr = 0, mg = 0, mb = 0, ir = 0, ig = 0, ib = 0;
+  for (const e of EMOS) { const m = pal.mood[e], q = pal.iris[e] || pal.iris.neutral, w = S.w[e] / sum; mr += m[0] * w; mg += m[1] * w; mb += m[2] * w; ir += q[0] * w; ig += q[1] * w; ib += q[2] * w; }
+  S.mood = [mr, mg, mb]; S.iris = [ir, ig, ib];
+}
+
+/* ---------- small scripted moments ---------- */
+const env = (k) => Math.sin(Math.PI * clamp(k));
+const ACT = {
+  yawn: { dur: 2.7, f(k) { const e = Math.pow(env(k), 1.4); fx.mOpen += 1.05 * e; fx.mWide -= 0.25 * e; fx.lidU -= 1.1 * smooth(0.2, 0.6, e); fx.lidL -= 0.5 * e; fx.browH += 0.4 * e; fx.look -= 0.5 * e; fx.earF -= 0.9 * e; fx.sq += 0.05 * e; fx.lean += 0.15 * e; fx.smile -= 0.3 * e; fx.tongue += 0.25 * e; } },
+  startle: { dur: 0.8, start() { emote('!'); RIG.dy.v -= 1.1; S.shake = Math.max(S.shake, 0.35); },
+    f(k) { const e = Math.exp(-5 * k); fx.lean -= 0.7 * e; fx.lidU += 0.4 * e; fx.eyeS += 0.12 * e; fx.pupil -= 0.4 * e; fx.earF -= 1.3 * e; fx.browH += 0.6 * e; fx.sq += 0.08 * e; fx.tremble += 0.8 * e; fx.mOpen += 0.3 * e; } },
+  boop: { dur: 0.8, f(k) { const e = Math.exp(-6 * k); fx.lean -= 0.45 * e; fx.sq -= 0.08 * e; const c = k < 0.28 ? 1 : 0; fx.closeL += c; fx.closeR += c; fx.browH += 0.3 * e; const j = env((k - 0.28) / 0.72); if (k > 0.28) { fx.smile += 0.6 * j; fx.bounce += 0.6 * j; fx.blush += 0.4 * j; } } },
+  flinchL: { dur: 0.7, f(k) { const e = Math.exp(-4 * k); fx.closeL += k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; fx.closeR += 0.45 * e; fx.turn += 0.5 * e; fx.lean -= 0.4 * e; fx.browA += 0.5 * e; fx.smile -= 0.5 * e; fx.earF -= 0.8 * e; } },
+  flinchR: { dur: 0.7, f(k) { const e = Math.exp(-4 * k); fx.closeR += k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; fx.closeL += 0.45 * e; fx.turn -= 0.5 * e; fx.lean -= 0.4 * e; fx.browA += 0.5 * e; fx.smile -= 0.5 * e; fx.earF -= 0.8 * e; } },
+  shakeoff: { dur: 1.0, f(k) { const e = 1 - k; fx.roll += 0.3 * Math.sin(k * TAU * 4.5) * e; fx.closeL += 0.9 * e; fx.closeR += 0.9 * e; fx.earO += 0.5 * e; } },
+  nod: { dur: 3.2, f(k, a) {
+    if (k > 0.5 && !a.z) { a.z = true; burst('zzz', 1); }                 /* gone for a second */
+    if (k < 0.62) { const e = smooth(0, 1, k / 0.62); fx.look += 0.7 * e; fx.closeL += e; fx.closeR += e; fx.hy -= 0.03 * e; }
+    else if (k < 0.70) { const j = (k - 0.62) / 0.08; fx.look += 0.7 * (1 - j) - 0.25 * j; fx.closeL += 1 - j; fx.closeR += 1 - j; fx.lidU += 0.35 * j; fx.browH += 0.5 * j; }
+    else { const j = 1 - (k - 0.70) / 0.30; fx.look -= 0.25 * j; fx.lidU += 0.35 * j; fx.browH += 0.5 * j; } } },
+  sigh: { dur: 2.6, f(k) { const up = env(k / 0.4) * (k < 0.4 ? 1 : 0), dn = env((k - 0.4) / 0.6) * (k >= 0.4 ? 1 : 0); fx.sq += 0.05 * up - 0.05 * dn; fx.look += 0.25 * dn - 0.15 * up; fx.mOpen += 0.14 * dn; fx.pucker += 0.5 * dn; fx.lidU -= 0.15 * dn; fx.earF -= 0.3 * dn; } },
+  happyClose: { dur: 1.6, f(k) { const e = smooth(0, 0.22, k) * (1 - smooth(0.75, 1, k)); fx.meet += 0.5 * e; fx.closeL += e; fx.closeR += e; fx.smile += 0.3 * e; fx.tilt += 0.1 * Math.sin(k * TAU) * e; fx.blush += 0.3 * e; } },
+  slowBlink: { dur: 1.9, f(k) { const e = smooth(0, 0.35, k) * (1 - smooth(0.6, 1, k)); fx.closeL += e; fx.closeR += e; fx.smile += 0.15 * e; } },
+  wiggle: { dur: 0.9, f(k) { const e = env(k); fx.sq -= 0.07 * e; fx.look += 0.2 * e; fx.roll += 0.07 * Math.sin(k * TAU * 7) * e; fx.pupil += 0.5; fx.lidU += 0.2; fx.earF += 0.8 * e; } },
+  sniff: { dur: 0.8, f(k) { const p = Math.abs(Math.sin(k * Math.PI * 3)); fx.lean += 0.14 * p; fx.look -= 0.06 * p; fx.sq += 0.012 * p; } },
+  huff: { dur: 0.75, start() { burst('steam', 2); }, f(k, a) { const e = env(k); fx.lean += 0.25 * e; fx.mOpen += C().huffOpen * e; fx.teeth += 0.5 * e; fx.sq -= 0.035 * e; fx.browH -= 0.2 * e; fx.tremble += 0.9 * e;
+    if (k > 0.45 && !a.two) { a.two = true; burst('steam', 2); } } },
+  /* a twitch of one eye: the temper showing through */
+  tic: { dur: 0.7, f(k) { const p = Math.sin(k * Math.PI * 5) > 0 ? env(k) : 0; if (S.tiltSide > 0) fx.closeR += 0.4 * p; else fx.closeL += 0.4 * p; fx.browA += 0.2 * p; } },
+  /* small signs of a mind at rest: a flash of interest, a private smile, a sniffle */
+  browBlip: { dur: 0.9, f(k) { const e = env(k); fx.browH += 0.5 * e; fx.lidU += 0.12 * e; fx.earF += 0.4 * e; } },
+  smileBlip: { dur: 1.5, f(k) { const e = env(k); fx.smile += 0.5 * e; fx.lidL -= 0.28 * e; fx.blush += 0.2 * e; } },
+  sniffle: { dur: 0.8, f(k) { const p = Math.abs(Math.sin(k * Math.PI * 2)); fx.sq += 0.03 * p; fx.hy += 0.025 * p; fx.lidL -= 0.2 * p; fx.mWide -= 0.12 * p; fx.browH += 0.2 * p; } },
+  giggle: { dur: 1.0, f(k) { const e = env(k); fx.bounce += 0.8 * e; fx.closeL += 0.9 * e; fx.closeR += 0.9 * e; fx.meet += 0.5 * e; fx.smile += 0.4 * e; fx.blush += 0.3 * e; } },
+  stretch: { dur: 2.6, f(k) { const e = env(k / 0.6) * (k < 0.6 ? 1 : 0); fx.mOpen += 0.95 * e; fx.closeL += smooth(0.2, 0.6, e); fx.closeR += smooth(0.2, 0.6, e); fx.sq += 0.09 * e; fx.look -= 0.4 * e; fx.earF -= 0.6 * e; fx.tongue += 0.3 * e;
+    if (k >= 0.6) { const j = (k - 0.6) / 0.4; fx.roll += 0.22 * Math.sin(j * TAU * 3) * (1 - j); fx.earO += 0.4 * (1 - j); } } },
+  wakeBlink: { dur: 1.8, f(k) { const e = 1 - k; const fl = Math.sin(k * 22) > 0.55 ? 0.5 : 0; fx.closeL += clamp(0.7 * e + fl * e); fx.closeR += clamp(0.7 * e + fl * e); fx.browH += 0.2 * env(k); fx.look += 0.2 * e; } },
+  dizzy: { dur: 3.6, f(k) { const e = 1 - smooth(0.6, 1, k); fx.dizzy += e; fx.roll += 0.13 * Math.sin(S.t * 2.6) * e; fx.turn += 0.3 * Math.sin(S.t * 1.9) * e; fx.mOpen += 0.12 * e; fx.wob += e; fx.lidU -= 0.15 * e; fx.smile -= 0.3 * e; } },
+  sneeze: { dur: 0.9, f(k) { if (k < 0.5) { const j = k / 0.5; fx.look -= 0.45 * j; fx.closeL += j; fx.closeR += j; fx.mOpen += 0.35 * j; fx.browH += 0.4 * j; } else { const e = Math.exp(-7 * (k - 0.5)); fx.look += 0.6 * e; fx.lean += 0.5 * e; fx.closeL += e; fx.closeR += e; fx.mOpen += 0.5 * e; fx.sq -= 0.07 * e; if (!this.done) { this.done = true; burst('puff', 5); sfx('sneeze'); } } },
+    start() { ACT.sneeze.done = false; } },
+  /* an owl blinks one eye after the other */
+  owlBlink: { dur: 0.9, f(k) { fx.closeL += env(k / 0.55); fx.closeR += env((k - 0.35) / 0.55); } },
+  /* a dragon lets a little smoke out of its nose */
+  smoke: { dur: 0.9, start() { burst('steam', 2); }, f(k) { const e = env(k); fx.lean += 0.08 * e; fx.lidU -= 0.12 * e; fx.smile += 0.15 * e; } },
+  /* a rabbit's ears swivel to listen */
+  listen: { dur: 1.6, f(k) { const e = env(k); fx.earO += 0.35 * e; fx.earF += 0.5 * e; fx.tilt += 0.05 * Math.sin(k * TAU) * e; } },
+  pant: { dur: 3.4, start() { S.pant = 3.4; }, f(k) { const e = 1 - smooth(0.75, 1, k); fx.mOpen += 0.45 * e; fx.tongue += 0.9 * e; fx.smile += 0.3 * e; fx.lidU -= 0.12 * e; } },
+};
+function act(name) {
+  if (hasAct(name)) return;
+  S.acts.push({ name, t: 0, dur: ACT[name].dur });
+  if (ACT[name].start) ACT[name].start();
+}
+function earTwitch(i) {
+  const e = RIG.ear[i === undefined ? (Math.random() * 2) | 0 : i]; e.o.v += rnd(2.5, 5) * (Math.random() < 0.5 ? 1 : -1); e.b.v += rnd(-3, 3);
+}
+function behave(dt) {
+  /* a steady trickle of small marks while a feeling holds, so it never sits frozen */
+  S.ambT -= dt;
+  if (S.ambT <= 0 && !Z.on) {
+    if (S.dom === 'love') { S.ambT = rnd(1.0, 1.8); burst('heart', 1); }
+    else if (S.dom === 'happy') { S.ambT = rnd(3.2, 5.5); burst('note', 1); }
+    else if (S.dom === 'excited') { S.ambT = rnd(0.5, 0.9); burst('spark', 2); }
+    else if (S.dom === 'sleep') { S.ambT = rnd(1.8, 2.6); burst('zzz', 1); }
+    else S.ambT = 0.4;
+  }
+  S.behT -= dt;
+  if (S.behT > 0 || Z.on) return;
+  const r = Math.random();
+  if (habit(r)) return;
+  switch (S.dom) {
+    case 'neutral': S.behT = rnd(2, 4.2);
+      if (r < 0.24) earTwitch(); else if (r < 0.40) act('sniff'); else if (r < 0.50) S.tiltSide *= -1; else if (r < 0.62) act('browBlip'); else if (r < 0.75) act('smileBlip'); else if (r < 0.85) act('slowBlink');
+      else { feel('curious', 0.5, 'heard something'); earTwitch(); } break;
+    case 'curious': S.behT = rnd(1.5, 3); if (r < 0.5) S.tiltSide *= -1; if (r > 0.6) act('sniff'); else if (r < 0.3) act('browBlip'); if (r > 0.3 && r < 0.8) emote('?'); earTwitch(); break;
+    case 'love': S.behT = rnd(2.4, 4); act(r < 0.6 ? 'slowBlink' : 'happyClose'); break;
+    case 'angry': S.behT = rnd(1.6, 2.8); if (r < 0.65) act('huff'); else act('tic'); if (r < 0.4) earTwitch(); sfx('growl'); break;
+    case 'excited': S.behT = rnd(1.3, 2.4); if (r < 0.45) act('giggle'); S.tiltSide *= -1; if (r > 0.7) sfx('excited'); break;
+    case 'scared': S.behT = rnd(1.4, 2.8); burst('sweat', 1); earTwitch(); break;
+    case 'tired': S.behT = rnd(3.6, 6); act(r < 0.5 ? 'yawn' : 'nod'); break;
+    case 'happy': S.behT = rnd(2.2, 4.2); if (r < 0.35) act('happyClose'); else if (r < 0.55) act('giggle'); else if (r < 0.8) act('smileBlip'); else earTwitch(); S.tiltSide *= -1; break;
+    case 'sad': S.behT = rnd(3, 5.2); if (r < 0.55) { act('sigh'); burst('tear', 1); } else { act('sniffle'); if (r > 0.8) burst('tear', 1); } break;
+    case 'sleep': S.behT = rnd(2.4, 4.6); earTwitch(); break;
+    default: S.behT = 2;
+  }
+}
+/* the small habits that make each one itself. Returns true when it used up this turn. */
+function habit(r) {
+  const kind = C().kind, d = S.dom;
+  if (d === 'sleep' || r > 0.34) return false;
+  if (kind === 'puppy' && (d === 'happy' || d === 'excited' || d === 'love')) { act('pant'); S.behT = rnd(2.4, 3.6); return true; }
+  if (kind === 'owl' && (d === 'neutral' || d === 'curious' || d === 'love' || d === 'tired')) { act('owlBlink'); S.tiltSide *= -1; S.behT = rnd(1.8, 3.2); return true; }
+  if (kind === 'dragon' && (d === 'neutral' || d === 'curious' || d === 'happy' || d === 'tired')) { act('smoke'); S.behT = rnd(2.6, 4.2); return true; }
+  if (kind === 'bunny' && (d === 'neutral' || d === 'curious' || d === 'scared')) { act('listen'); earTwitch(); S.behT = rnd(1.6, 3); return true; }
+  if (kind === 'visitor' && (d === 'neutral' || d === 'curious')) { emote(r < 0.15 ? '?' : '!'); S.tiltSide *= -1; S.behT = rnd(2, 3.4); return true; }
+  return false;
+}
+function updateActs(dt) {
+  fxReset();
+  for (let i = S.acts.length - 1; i >= 0; i--) {
+    const a = S.acts[i]; a.t += dt;
+    const k = a.t / a.dur;
+    if (k >= 1) { S.acts.splice(i, 1); if (ACT[a.name].end) ACT[a.name].end(); } else ACT[a.name].f(k, a);
+  }
+}
+
+/* ---------- zoomies: on this face it is an expression. The robot does the running. ---------- */
+function startZoom(ride) {
+  if (Z.on) { Z.ride = Z.ride || ride; return; }
+  Z.on = true; Z.t = 0; Z.i = 0; Z.segT = 0; Z.ride = !!ride; Z.moved = 0; S.drives.playful = 0; S.acts.length = 0;
+  S.cause.zoomies = ride ? 'the robot is tearing about' : S.pinned ? 'bursting with energy' : (S.sleepT > 0 && S.idleT > 3 ? 'post-nap zoomies' : 'too much energy to sit still');
+  const m = Math.random() < 0.5 ? 1 : -1;
+  Z.pts = ride ? [{ d: 0.35, mode: 'wiggle' }, { d: 999, mode: 'ride' }] : [
+    { d: 0.95, mode: 'wiggle' }, { d: 0.46, mode: 'dash', dir: m }, { d: 0.40, mode: 'dash', dir: -m }, { d: 0.38, mode: 'dash', dir: m },
+    { d: 0.66, mode: 'stare' }, { d: 0.40, mode: 'dash', dir: -m }, { d: 0.36, mode: 'dash', dir: m }, { d: 0.62, mode: 'spin', dir: m }, { d: 0.55, mode: 'skid' },
+  ];
+  sfx('zoom');
+}
+function endZoom() {
+  Z.on = false; Z.mode = ''; Z.rest = 3.6; Z.ride = false;
+  S.energy = Math.max(0.05, S.energy - 0.12); S.sleepT = 0;
+  act('pant'); feel('happy', 0.6, Z.moved > 1.2 ? 'that was a good run' : 'got the wiggles out'); touched();
+}
+function updateZoom(dt) {
+  if (!Z.on) return null;
+  Z.t += dt; Z.segT += dt; Z.moved += (Math.abs(RB.v) + 0.4 * Math.abs(RB.w)) * dt;
+  let seg = Z.pts[Z.i];
+  while (seg && Z.segT >= seg.d) {
+    Z.segT -= seg.d; Z.i++; seg = Z.pts[Z.i];
+    if (seg) { if (seg.mode === 'stare') sfx('chirp'); else if (seg.mode === 'dash') sfx('dash'); }
+  }
+  if (seg && seg.mode === 'ride' && RB.frenzy < 0.25 && Z.segT > 0.8) seg = null;
+  if (!seg) { endZoom(); return null; }
+  Z.mode = seg.mode;
+  if (seg.mode === 'wiggle' && Z.segT < dt * 1.5) act('wiggle');
+  const k = seg.d > 100 ? 0.5 : Z.segT / seg.d;
+  let dir = seg.dir || 0;
+  if (seg.mode === 'ride') dir = Math.abs(RB.w) > 0.5 ? Math.sign(RB.w) : (RB.v >= 0 ? Z.dir : -Z.dir);
+  if (dir) Z.dir = dir;
+  return { seg, k, dir, mode: seg.mode };
+}
+
+/* ---------- attention and eyes ---------- */
+function nextFixation() {
+  const tri = pick([[-0.25, 0.1], [0.25, 0.1], [0, -0.16], [0, 0.05]]);
+  const atUser = [USER[0] + RIG.px.x * 0.8 + tri[0], USER[1] + tri[1], USER[2]];
+  const r = Math.random();
+  let p = atUser, dur = rnd(0.6, 2.2), pursuit = null;
+  const room = () => [rnd(-3.2, 3.2), rnd(-1.6, 1.0), 4];
+  switch (S.dom) {
+    case 'curious': if (r < 0.5) { p = room(); dur = rnd(0.5, 1.3); } else if (r < 0.72 && MOTES.length) { pursuit = pick(MOTES); dur = rnd(1.6, 3.2); } break;
+    case 'scared': if (r < 0.6) { p = [rnd(2.2, 3.6) * (Math.random() < 0.5 ? 1 : -1), rnd(-1.4, 0.2), 3.2]; dur = rnd(0.2, 0.5); } else dur = rnd(0.25, 0.5); break;
+    case 'sad': if (r < 0.78) { p = [rnd(-1.2, 1.2), rnd(1.6, 2.6), 3]; dur = rnd(2, 4); } else dur = rnd(0.5, 0.9); break;
+    case 'tired': p = [rnd(-0.9, 0.9), rnd(0.9, 1.9), 3.2]; dur = rnd(2, 4.5); break;
+    case 'angry': p = USER.slice(); dur = rnd(2.5, 4.5); break;
+    case 'love': if (r < 0.18) { p = [rnd(1.6, 2.2) * (Math.random() < 0.5 ? 1 : -1), 1.3, 3]; dur = rnd(0.5, 0.8); } else dur = rnd(1.2, 2.6); break;
+    case 'sleep': p = [0, 1.6, 3]; dur = 3; break;
+    default: if (r < 0.2) { p = room(); dur = rnd(0.5, 1.2); } else if (r < 0.32 && MOTES.length) { pursuit = pick(MOTES); dur = rnd(1.2, 2.4); if (S.dom === 'neutral' && Math.random() < 0.5) feel('curious', 0.45, 'watching a speck of light'); }
+  }
+  G.fixP = p; G.fixPursuit = pursuit; G.fixUntil = S.t + dur / Math.max(0.35, S.P.sacc);
+}
+const gdist = (a, b) => Math.hypot(a[0] / a[2] - b[0] / b[2], a[1] / a[2] - b[1] / b[2]) + Math.abs(1 / a[2] - 1 / b[2]) * 0.5;
+const glerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+function saccadeTo(p) {
+  const d = gdist(G.cur, p);
+  G.from = G.cur.slice(); G.to = p.slice(); G.st = 0; G.dur = clamp(0.035 + 0.06 * d, 0.045, 0.12);
+  if (d > 0.6 && B.phase === 0 && Math.random() < 0.5 * clamp(S.P.blink / 12)) B.next = 0;   /* big looks come with a blink, unless the eyes are held wide */
+  if (d > 0.45 && !S.asleep && !Z.on) RIG.ear[p[0] / p[2] > G.cur[0] / G.cur[2] ? 1 : 0].b.v += 2.4;   /* and the ear on that side pricks toward it */
+}
+function updateGaze(dt, zoom) {
+  let goal, pursuit = false, key;
+  if (zoom) {
+    key = 'zoom'; pursuit = true;
+    if (zoom.mode === 'dash' || zoom.mode === 'ride') goal = [zoom.dir * 3.4, -0.2 + 0.5 * Math.sin(S.t * 9), 3.6];
+    else if (zoom.mode === 'spin') goal = [Math.cos(zoom.k * TAU * 2 * zoom.dir) * 2.6, Math.sin(zoom.k * TAU * 2 * zoom.dir) * 1.8, 3.4];
+    else goal = [USER[0], USER[1], zoom.mode === 'stare' ? 1.6 : USER[2]];
+  } else if (PT.down || PT.linger > 0) { key = 'touch'; goal = [PT.fx, PT.fy, 0.5]; pursuit = true; }
+  else if (PT.hoverT < 2.2 && !S.asleep) { key = 'hover'; goal = [PT.fx, PT.fy, 1.1]; pursuit = true; }
+  else if (Math.abs(RB.w) > 0.35 && !S.asleep) { key = 'robot'; goal = [clamp(RB.w, -2.2, 2.2) * 1.5, -0.1 + RB.pitch * 2, USER[2]]; pursuit = true; }
+  else {
+    key = 'idle';
+    if (S.t > G.fixUntil || G.key !== 'idle') nextFixation();
+    if (G.fixPursuit) { goal = G.fixPursuit.g; pursuit = true; } else goal = G.fixP;
+  }
+  const changed = key !== G.key;
+  G.key = key;
+  if (G.st < 1) {
+    G.st = Math.min(1, G.st + dt / G.dur);
+    if (pursuit) G.to = goal.slice();
+    G.cur = glerp(G.from, G.to, 1 - Math.pow(1 - G.st, 3));
+  } else if (pursuit) {
+    const d = gdist(G.cur, goal);
+    if (changed || d > 0.45) saccadeTo(goal); else G.cur = glerp(goal, G.cur, Math.exp(-(key === 'touch' ? 20 : 12) * dt));
+  } else if (gdist(G.to, goal) > 0.01) saccadeTo(goal);
+  G.microT -= dt * (0.4 + S.P.sacc);
+  if (G.microT <= 0) { G.microT = rnd(0.35, 1.4); G.micro = [rnd(-0.05, 0.05), rnd(-0.04, 0.04)]; }
+  G.micro[0] *= Math.exp(-dt * 0.8); G.micro[1] *= Math.exp(-dt * 0.8);
+  if (Math.abs(RB.w) > 0.3) { G.okn -= RB.w * 0.5 * dt; if (Math.abs(G.okn) > 0.3) G.okn = -Math.sign(G.okn) * 0.05; } else G.okn = damp(G.okn, 0, 6, dt);
+  /* each eye aims at the target from where it sits, so near things (a fingertip on the glass) cross the eyes */
+  const ge = GEO[S.ch].eye, hk = C().headK;
+  let sx = 0, sy = 0;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    let x = Math.atan2(G.cur[0] - side * ge.x, G.cur[2]) / 0.66 + G.micro[0] + G.okn - RIG.tx.x * 0.35 * hk + fx.gx;
+    let y = Math.atan2(G.cur[1] - ge.y, G.cur[2]) / 0.6 + G.micro[1] - RIG.ty.x * 0.28 * hk + fx.gy;
+    if (fx.dizzy > 0) { x += 0.6 * fx.dizzy * Math.sin(S.t * 7 + side); y += 0.5 * fx.dizzy * Math.cos(S.t * 7 + side * 2); }
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    G.eyes[i] = [x, y]; sx += x; sy += y;
+  }
+  G.out = [sx / 2, sy / 2];
+}
+function updateBlink(dt) {
+  const rate = S.P.blink / 15;
+  if (B.phase === 0) {
+    B.val = 0;
+    if (rate > 0.02) { B.next -= dt * rate; if (B.next <= 0) { B.phase = 1; B.t = 0; B.slow = S.dom === 'tired' ? 2.6 : 1; } }
+  } else {
+    B.t += dt / B.slow;
+    if (B.phase === 1) { B.val = Math.min(1, B.t / 0.07); if (B.t >= 0.07) { B.phase = 2; B.t = 0; } }
+    else if (B.phase === 2) { B.val = 1; if (B.t >= 0.035) { B.phase = 3; B.t = 0; } }
+    else { B.val = 1 - Math.min(1, B.t / 0.14); if (B.t >= 0.14) { B.phase = 0; B.next = Math.random() < 0.16 ? 0.13 : rnd(1.5, 5.2); } }
+  }
+}
+
+/* ---------- the robot this face rides on (simulated here; data flows one way, robot -> face) ---------- */
+const ROBOT_SCRIPTS = {
+  spin: { dur: 3.2, f(t, o) { o.w = t < 2.5 ? 3.9 * o.dir : 0; } },
+  bump: { dur: 1.4, f(t, o, sc) { o.v = t < 0.55 ? 1.3 : 0; if (t >= 0.55 && !sc.done) { sc.done = true; RB.v = 0; RB.pitch += 0.2; robotEvent('bump'); } } },
+  lift: { dur: 4.0, f(t, o, sc) { o.lift = t < 2.8 ? 1 : 0; if (t < 2.8) { o.roll = 0.26 * Math.sin(t * 2.3); o.pitch = 0.18 * Math.sin(t * 1.7 + 1); }
+    if (!sc.up) { sc.up = true; robotEvent('lift'); } if (t >= 3.3 && !sc.done) { sc.done = true; robotEvent('down'); } } },
+  shake: { dur: 2.0, f(t, o, sc) { const e = Math.sin(Math.PI * clamp(t / 1.7)); o.roll = 0.42 * Math.sin(t * 27) * e; o.w = 1.6 * Math.sin(t * 19) * e; if (!sc.up) { sc.up = true; robotEvent('shake'); } if (t >= 1.75 && !sc.done) { sc.done = true; robotEvent('spinStop'); } } },
+  /* the robot's own burst of running about: quick dashes with hard turns */
+  zoomies: { dur: 5.2, f(t, o) { const k = t / 5.2, seg = Math.floor(t / 0.62), s = seg % 2 ? -1 : 1; o.v = k > 0.93 ? 0 : 1.35; o.w = k > 0.93 ? 0 : s * o.dir * (2.3 + 1.2 * hash01(seg + 3)); } },
+};
+function robotRun(name) {
+  if (name === 'wander') { RB.wander = !RB.wander; RB.script = null; RB.wanderT = 0; return RB.wander; }
+  RB.script = { name, t: 0, dir: Math.random() < 0.5 ? 1 : -1 }; touched(); return true;
+}
+function robotEvent(name) {
+  touched();
+  const c = C(), bold = !!c.bold;
+  if (name === 'start') { if (!S.asleep) feel('curious', 0.4, 'the robot started moving'); else wake('gentle'); }
+  else if (name === 'bump') {
+    RIG.lean.v += 7; S.shake = 1; burst('impact', 4);
+    if (S.asleep) wake('rude'); else act('startle');
+    feel('scared', 0.6, 'bumped into something'); if (bold) feel('angry', 0.35, 'bumped into something'); sfx('bump');
+  } else if (name === 'lift') { if (S.asleep) wake('rude'); act('startle'); feel('scared', 0.85, 'being picked up'); if (bold) feel('angry', 0.6, c.liftWhy); }
+  else if (name === 'down') { calmDown('scared', 0.35); feel('happy', 0.25, 'back on the ground'); act('shakeoff'); S.shake = 0.5; }
+  else if (name === 'shake') { if (S.asleep) wake('rude'); feel('scared', 0.7, 'being shaken'); }
+  else if (name === 'spinStop') { act('dizzy'); if (c.dizzyFun) feel('excited', 0.35, 'what a ride'); else feel('scared', 0.3, 'dizzy from spinning'); sfx('dizzy'); }
+}
+function updateRobot(dt) {
+  const o = { v: 0, w: 0, roll: 0, pitch: 0, lift: 0, dir: 1 };
+  if (RB.script) {
+    const sc = RB.script; sc.t += dt; o.dir = sc.dir;
+    ROBOT_SCRIPTS[sc.name].f(sc.t, o, sc);
+    if (sc.t >= ROBOT_SCRIPTS[sc.name].dur) RB.script = null;
+  } else if (RB.joyOn) { o.v = -RB.joy[1] * 1.35; o.w = RB.joy[0] * 2.7; }
+  else if (RB.ext && S.t - RB.ext.t < 1) {                                /* the real robot, as the app reports it */
+    const x = RB.ext; o.v = x.v; o.w = x.w; o.roll = x.roll; o.pitch = x.pitch; o.lift = x.lift;
+    if (x.lift > 0.5 && !RB.extUp) { RB.extUp = true; robotEvent('lift'); } else if (x.lift < 0.2 && RB.extUp) { RB.extUp = false; robotEvent('down'); }
+  }
+  else if (RB.wander) {
+    RB.wanderT -= dt;
+    if (RB.wanderT <= 0) { RB.wanderT = rnd(0.9, 2.4); RB.wv = pick([0, 0.6, 1.0, 1.25, 1.25, -0.5]); RB.ww = pick([0, 0, 0.9, -0.9, 1.9, -1.9]); if (Math.random() < 0.1) robotRun('bump'); }
+    o.v = RB.wv; o.w = RB.ww;
+  }
+  const pv = RB.v, pw = RB.w, pl = RB.lift;
+  RB.v = damp(RB.v, o.v, 5, dt); RB.w = damp(RB.w, o.w, 6, dt);
+  RB.a = damp(RB.a, (RB.v - pv) / dt, 18, dt); RB.alpha = damp(RB.alpha, (RB.w - pw) / dt, 18, dt);
+  RB.heading += RB.w * dt; RB.x += Math.sin(RB.heading) * RB.v * dt; RB.y += Math.cos(RB.heading) * RB.v * dt;
+  RB.pitch = damp(RB.pitch, o.pitch + TILT.pitch, 7, dt); RB.roll = damp(RB.roll, o.roll + TILT.roll, 9, dt); RB.lift = damp(RB.lift, o.lift, 4.5, dt);
+  RB.liftV = (RB.lift - pl) / dt;
+  if (RB.lift > 0.5 && !S.asleep) { const c = C(); feel(c.bold ? 'angry' : 'scared', dt * 0.35, c.liftWhy); }
+  const moving = Math.abs(RB.v) > 0.15 || Math.abs(RB.w) > 0.3 || RB.lift > 0.1;
+  if (moving) { if (!RB.moving && RB.stillT > 1.2) robotEvent('start'); RB.stillT = 0; touched(); } else RB.stillT += dt;
+  RB.moving = moving;
+  RB.spin = RB.spin * Math.exp(-dt / 2.5) + RB.w * dt;
+  if (Math.abs(RB.w) < 0.5 && Math.abs(RB.spin) > 3.4 && !hasAct('dizzy')) { RB.spin = 0; robotEvent('spinStop'); }
+  if (Math.abs(RB.v) > 0.95 && !RB.script) { RB.speedT += dt; if (RB.speedT > 0.7 && !S.asleep) feel('excited', 0.55 * dt, 'the robot is speeding along'); } else RB.speedT = 0;
+  /* fast and turning hard for a while reads as the robot having the zoomies; the face joins in */
+  const wild = Math.abs(RB.v) > 0.9 && Math.abs(RB.w) > 1.5 && RB.lift < 0.1 ? 1 : 0;
+  RB.frenzy = clamp(RB.frenzy + (wild ? dt * 1.6 : -dt * 0.9), 0, 1.4);
+  if (RB.frenzy > 1 && !Z.on && !S.asleep && (!S.pinned || S.pinned === 'zoomies') && S.drives.scared < 0.5) startZoom(true);
+  if (moving && (RB.trail.length === 0 || Math.hypot(RB.x - RB.trail[RB.trail.length - 1][0], RB.y - RB.trail[RB.trail.length - 1][1]) > 0.12)) { RB.trail.push([RB.x, RB.y]); if (RB.trail.length > 60) RB.trail.shift(); }
+}
+
+/* ---------- the rig: where the feelings and the robot's motion meet ---------- */
+function updateRig(dt, zoom) {
+  const P = S.P;
+  const pantK = S.pant > 0 ? 1 : 0;
+  S.breathPh += dt * TAU * (P.breathHz + 2.2 * pantK);
+  const br = Math.sin(S.breathPh);
+  const bAmp = clamp(P.bounce + fx.bounce, 0, 1.5) * (S.calm ? 0.5 : 1);
+  S.bouncePh += dt * TAU * P.bounceHz * 0.5;
+  const hopRaw = Math.abs(Math.sin(S.bouncePh));
+  const hop = hopRaw * 0.05 * bAmp, land = Math.pow(1 - hopRaw, 6) * bAmp;
+  const tr = clamp(P.tremble + fx.tremble, 0, 1.6) * (S.calm ? 0.3 : 1);
+  S.quiz = damp(S.quiz, S.tiltSide, 5, dt);                               /* which side the quizzical look favours; it changes over, never snaps */
+  const sway = Math.sin(S.t * 1.3) * 0.05 * S.w.happy + Math.sin(S.t * 0.9) * 0.06 * S.w.love + Math.sin(S.t * 6.2) * 0.04 * S.w.excited + Math.sin(S.t * 0.41) * 0.015;
+  const petting = PT.petT < 0.6 && PT.zone !== 'air';
+  const fol = clamp(P.follow + fx.follow, 0, 1);
+  const gx = Math.atan2(G.cur[0], G.cur[2]) / 0.66, gy = Math.atan2(G.cur[1] - GEO[S.ch].eye.y, G.cur[2]) / 0.6;
+  let txT = clamp(gx * fol * 0.85, -0.8, 0.8) + fx.turn + clamp(RB.w, -2.6, 2.6) * 0.24;
+  let tyT = clamp(gy * fol * 0.7, -0.6, 0.6) + (P.look + fx.look) * 0.85 + RB.pitch * 1.1;
+  let rollT = (P.tilt + fx.tilt) * C().tiltK + fx.roll + S.quiz * 0.2 * S.w.curious * C().tiltK + sway - RB.roll * 0.12 - RB.v * RB.w * 0.025;
+  let leanT = P.lean + fx.lean + 0.03 * br * P.breathAmp;
+  let dxT = fx.hx, dyT = -fx.hy - hop;
+  let stiff = 0;
+  if (zoom) {
+    stiff = 1;
+    const far = zoom.mode === 'ride' ? 0.95 : 0.8;   /* how hard its attention whips from side to side. The face itself stays where it is. */
+    if (zoom.mode === 'dash' || zoom.mode === 'ride') { txT = zoom.dir * far; tyT = -0.1; rollT = -zoom.dir * 0.13 * far + 0.03 * Math.sin(S.t * 31); leanT = 0.25; dxT = zoom.dir * 0.05 * far; }
+    else if (zoom.mode === 'stare') { txT = 0; tyT = 0; rollT = 0; leanT = 1.0; }
+    else if (zoom.mode === 'spin') { txT = Math.cos(zoom.k * TAU * 2 * zoom.dir) * 0.5; tyT = Math.sin(zoom.k * TAU * 2 * zoom.dir) * 0.4; rollT = 0.2 * Math.sin(zoom.k * TAU * 2); leanT = 0.2; }
+    else if (zoom.mode === 'skid') { const e = 1 - zoom.k; txT = -Z.dir * 0.4 * e; rollT = Z.dir * 0.12 * e; leanT = 0.5 * e; dxT = -Z.dir * 0.04 * e; }
+  } else {
+    if (petting) { txT += clamp(PT.fx, -1, 1) * 0.35 * S.w.love; rollT += clamp(-PT.fx, -1, 1) * 0.12 * S.w.love; leanT += 0.25 * S.w.love; }
+    if (PT.down && PT.zone && PT.zone !== 'air') leanT -= 0.12;
+    if (S.press > 0.01) {   /* a finger held on the glass: its whole attention swings that way, and it draws a few percent closer */
+      leanT += S.press * 0.95; txT += S.press * clamp(PT.fx * 0.3, -0.25, 0.25); tyT += S.press * clamp(PT.fy * 0.3, -0.22, 0.22); rollT += S.press * clamp(-PT.fx, -0.6, 0.6) * 0.12;
+      dxT += S.press * clamp(PT.fx * 0.05, -0.04, 0.04); dyT += S.press * clamp((PT.fy + 0.1) * 0.05, -0.04, 0.04);
+      fx.eyeS += 0.09 * clamp(S.press);   /* all its attention on that fingertip */
+    }
+  }
+  /* the room only streaks past when the robot is really moving fast */
+  S.streak = damp(S.streak, clamp(Math.max((Math.abs(RB.v) - 0.9) * 2.2, (Math.abs(RB.w) - 2.0) * 0.8)) * (zoom ? 1 : 0.7) * (S.calm ? 0 : 1), 7, dt);
+  if (Math.abs(RB.w) > 0.4) S.streakDir = Math.sign(RB.w);
+  rollT += tr * 0.02 * Math.sin(S.t * 47 + 2);
+  dxT += tr * 0.012 * Math.sin(S.t * 53); dyT += tr * 0.008 * Math.sin(S.t * 61 + 1) + S.purr * 0.004 * Math.sin(S.t * 160);
+  dyT += (1 - S.enter) * 2.6;
+  /* what the robot's motion does to the face: it slides out in turns, sinks back on acceleration, presses forward on braking */
+  const ptx = RIG.tx.x, proll = RIG.roll.x, pdyv = RIG.dy.v;
+  const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
+  const kw = stiff ? 20 : 0;
+  for (let i = 0; i < n; i++) {
+    RIG.tx.t = clamp(txT, -1.1, 1.1); RIG.ty.t = clamp(tyT, -1, 1); RIG.roll.t = rollT; RIG.lean.t = clamp(leanT, -1.1, 1.25); RIG.dx.t = dxT; RIG.dy.t = dyT;
+    RIG.tx.w = kw || 8; RIG.ty.w = kw || 8; RIG.roll.w = stiff ? 16 : 9; RIG.lean.w = stiff ? 14 : 9;
+    RIG.tx.step(h, stiff ? 0 : -RB.alpha * 0.5); RIG.ty.step(h); RIG.roll.step(h);
+    RIG.lean.step(h, stiff ? 0 : -RB.a * 4.5);
+    RIG.dx.step(h, stiff ? 0 : RB.v * RB.w * 0.55); RIG.dy.step(h, RB.liftV * 4);
+    /* the view into the face: a turn of the robot or a tilt of the phone lets you see round the layers */
+    RIG.px.t = clamp(-RB.w * 0.3 - RB.roll * 1.6 + (PT.hoverT < 2.2 || PT.down ? PT.fx * 0.34 : 0), -1, 1);
+    RIG.py.t = clamp(RB.pitch * 2.2 + RB.lift * 0.35 + (PT.hoverT < 2.2 || PT.down ? PT.fy * 0.24 : 0), -1, 1);
+    RIG.px.step(h, -RB.alpha * 0.35); RIG.py.step(h, RB.liftV * 1.5);
+  }
+  S.shake = Math.max(0, S.shake - dt * 2.2);
+  RIG.lean.x = clamp(RIG.lean.x, -1.3, 1.4);
+  RIG.avx = (RIG.tx.x - ptx) / dt; RIG.avr = (RIG.roll.x - proll) / dt; RIG.ay = (RIG.dy.v - pdyv) / dt;
+  RIG.lx = clamp(-0.45 + RIG.px.x * 0.75 + RIG.tx.x * 0.12, -1.1, 0.5); RIG.ly = clamp(-0.6 + RIG.py.x * 0.6, -1.1, 0.2);
+  let s = P.sq + fx.sq + 0.014 * P.breathAmp * br * (1 + pantK) - 0.07 * land + 0.03 * bAmp * hopRaw - clamp(S.press, 0, 1) * 0.04;
+  if (zoom && zoom.mode === 'ride') s -= 0.06;
+  RIG.sq = clamp(s, -0.14, 0.14);
+
+  /* ears and whiskers trail behind whatever the face just did */
+  const earF = P.earF + fx.earF, earO = clamp(P.earO + fx.earO, 0, 1.3);
+  const cq = S.w.curious * S.quiz;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1, e = RIG.ear[i], qd = Math.max(0, -side * cq);   /* curious: one ear stays pricked forward, the other swivels out to listen */
+    e.o.t = earO + P.earD * 0.35 + 0.45 * qd;
+    e.b.t = earF + 0.2 * S.w.happy * Math.sin(S.bouncePh * 2 + i * Math.PI) - 0.6 * qd + 0.45 * S.w.zoomies * Math.sin(S.t * 15 + i * Math.PI);
+    const ax = clamp(RIG.avx, -3, 3), ar = clamp(RIG.avr, -2.5, 2.5);
+    e.o.step(dt, side * (ax * 4 + ar * 8) + clamp(RIG.ay, -60, 60) * 0.02);
+    e.b.step(dt, -Math.abs(ax) * 1.5 - clamp(RIG.ay, -60, 60) * 0.03);
+  }
+  for (let i = 0; i < 6; i++) { const wk = RIG.whisk[i], side = i < 3 ? -1 : 1; wk.x.t = 0; wk.y.t = 0; wk.x.step(dt, -RIG.avx * 2.4 - RIG.dx.v * 6); wk.y.step(dt, -side * RIG.avr * 3.5 - RIG.dy.v * 6); }
+}
+
+/* pupils open slowly and pinch fast, and never quite hold still */
+function updatePupil(dt) {
+  const pupT = clamp(S.P.pupil + fx.pupil + 0.03 * Math.sin(S.t * 1.7) + 0.02 * Math.sin(S.t * 2.9), 0, 1);
+  S.pupil = damp(S.pupil, pupT, pupT > S.pupil ? 4 : 10, dt);
+}
+
+/* ---------- one frame of face, as plain numbers for the painter ---------- */
+const FR = { eyes: [{}, {}], brows: [{}, {}], mouth: {}, ears: [{}, {}], whisk: [] };
+function packFrame() {
+  const P = S.P, F = FR;
+  const ch = C();
+  F.ch = S.ch; F.t = S.t; F.mood = S.mood; F.iris = S.iris; F.headK = ch.headK; F.tiltK = ch.tiltK;
+  F.twitch = clamp(S.w.curious + 0.45 * S.w.neutral + 0.6 * S.w.scared + 0.4 * S.w.excited) * (S.asleep ? 0 : 1);
+  F.turn = [RIG.tx.x, RIG.ty.x]; F.roll = RIG.roll.x; F.lean = RIG.lean.x; F.off = [RIG.dx.x, RIG.dy.x]; F.sq = RIG.sq;
+  const sh = S.calm ? 0 : S.shake, dr = S.calm ? 0 : 1;   /* the view never sits dead still: a slow drift keeps the layers sliding a hair */
+  F.par = [clamp(RIG.px.x + 0.10 * dr * Math.sin(S.t * 0.31) + sh * 0.5 * Math.sin(S.t * 71), -1.2, 1.2), clamp(RIG.py.x + 0.07 * dr * Math.sin(S.t * 0.23 + 1) + sh * 0.5 * Math.sin(S.t * 83 + 1), -1.2, 1.2)];
+  F.light = [RIG.lx, RIG.ly];
+  const gp = (G.out[1]);
+  /* Curiosity is lopsided: one side opens up under a raised brow, the other narrows to weigh things up.
+     The zoomies make the eyes bulge by turns. Each feeling has a shape of its own, not just a colour. */
+  const cq = S.w.curious * S.quiz, zz = S.w.zoomies;
+  for (let i = 0; i < 2; i++) {
+    const close = clamp(Math.max(B.val, i ? fx.closeR : fx.closeL));
+    const e = F.eyes[i], q = (i ? 1 : -1) * cq, qu = Math.max(0, q), qd = Math.max(0, -q);
+    e.up = Math.max(0, P.lidU + fx.lidU - 0.22 * gp - 0.14 * qd) * (1 - close);      /* upper lid: 1 open, 0 shut, above 1 is wide */
+    e.lo = Math.max(0, P.lidL + fx.lidL + 0.12 * gp - 0.22 * qd) * (1 - close);      /* lower lid: 1 open, 0 raised to the middle */
+    e.meet = clamp(P.meet + fx.meet, -0.6, 0.8); e.close = close;
+    e.slant = clamp(P.slant + fx.slant, -1.3, 1.3); e.gaze = G.eyes[i];
+    e.s = P.eyeS + fx.eyeS + 0.07 * qu - 0.02 * qd + 0.065 * zz * Math.sin(S.t * 13 + i * Math.PI);
+  }
+  F.pupil = S.pupil; F.irisS = P.irisS; F.heart = clamp(P.heart + fx.heart); F.star = clamp(P.star) * (1 - F.heart); F.sparkle = clamp(P.sparkle + fx.sparkle); F.wet = clamp(P.wet); F.dizzy = clamp(fx.dizzy);
+  const hb = (S.t * 1.12) % 1, lub = Math.exp(-Math.pow((hb - 0.10) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((hb - 0.32) / 0.06, 2));
+  F.beat = lub * clamp(S.w.love * 1.3);                                   /* a heartbeat you can see, when it is in love */
+  const breath = 1 + 0.13 * P.breathAmp * Math.sin(S.breathPh);          /* the light itself breathes */
+  F.glow = clamp(P.glow * breath + 0.25 * S.purr + 0.14 * F.beat + S.w.angry * (0.13 * Math.sin(S.t * 5.2) + 0.05 * Math.sin(S.t * 17)) - (S.w.scared > 0.5 && !S.calm ? 0.05 + 0.05 * Math.sin(S.t * 13) : 0), 0, 1.3);   /* fear makes the light waver, gently and slowly enough to be easy on the eye */
+  F.bags = clamp(S.w.tired + 0.4 * S.w.sleep);
+  const bk = ch.browK;                                                     /* some overact with their brows */
+  for (let i = 0; i < 2; i++) {
+    const b = F.brows[i], q = (i ? 1 : -1) * cq, qu = Math.max(0, q), qd = Math.max(0, -q);
+    b.h = (P.browH + fx.browH + 0.45 * qu - 0.32 * qd) * bk; b.a = (P.browA + fx.browA + 0.32 * qd) * bk; b.c = P.browC + 0.3 * qu;
+  }
+  const m = F.mouth;
+  m.smile = clamp(P.smile + fx.smile, -1.2, 1.2);
+  m.open = clamp(P.mOpen + fx.mOpen + (S.pant > 0 ? 0.1 * Math.sin(S.breathPh) : 0), 0, 1.15);
+  m.wide = clamp(P.mWide + fx.mWide, 0.5, 1.4); m.pucker = clamp(P.pucker + fx.pucker);
+  m.tongue = clamp(P.tongue + fx.tongue); m.teeth = clamp(P.teeth + fx.teeth); m.wob = clamp(P.wob + fx.wob + S.purr * 0.3);
+  m.smirk = ch.smirk ? clamp(S.w.neutral * 0.9 + S.w.curious * 0.6 + S.w.happy * 0.3 + S.w.love * 0.2) : 0;
+  F.blush = clamp(P.blush + fx.blush + 0.12 * F.beat);
+  for (let i = 0; i < 2; i++) { F.ears[i].o = RIG.ear[i].o.x; F.ears[i].b = RIG.ear[i].b.x; F.ears[i].d = P.earD; }
+  for (let i = 0; i < 6; i++) F.whisk[i] = [RIG.whisk[i].x.x, RIG.whisk[i].y.x];
+  F.wf = clamp(S.w.curious * 0.8 + S.w.excited * 0.6 + S.w.zoomies * 0.5 - S.w.scared - S.w.angry * 0.6 - S.w.sad * 0.3, -1, 1);   /* whiskers forward, or pinned back */
+  F.wd = clamp(S.w.sad + S.w.tired * 0.8 + S.w.sleep * 0.7);                                                                    /* whiskers drooping */
+  F.purr = S.purr; F.enter = S.enter; F.press = S.press; F.streak = S.streak; F.streakDir = S.streakDir; F.asleep = S.w.sleep; F.energy = S.energy;
+  return F;
+}
+
+/* ---------- fx: the small things around the face, and the glass it lives behind ---------- */
+const PARTS = [], MOTES = [], RIPPLES = [];
+const EMOTE = { ch: '', t: 9, side: 1 };
+const FOG = { a: 0, x: 0, y: 0, r: 40 };
+
+/* specks of light drifting at every depth of the box. They belong to the room, so they hold still while the robot turns. */
+function initMotes() {
+  MOTES.length = 0;
+  for (let i = 0; i < 13; i++) MOTES.push({ x: rnd(-1.8, 1.8), y: rnd(-1.7, 1.7), z: lerp(ZW + 0.12, ZG - 0.08, (i + rnd(0.9)) / 13), ph: rnd(TAU), sp: rnd(0.25, 0.6), r: rnd(0.6, 1.3), a: 0, wx: 0, wy: 0, g: [0, 0, 1] });
+}
+function emote(ch) { EMOTE.ch = ch; EMOTE.t = 0; EMOTE.side = S.tiltSide; }
+function ripple(x, y) { RIPPLES.push({ x, y, t: 0 }); if (RIPPLES.length > 6) RIPPLES.shift(); }
+function spawn(kind, p, v, life, size, o) {
+  PARTS.push(Object.assign({ kind, p, v, life, age: 0, size, g: 0, drag: 1.2, seed: Math.random() }, o));
+  if (PARTS.length > 90) PARTS.shift();
+}
+/* a place on the face, as a free point in the box (so what starts there can drift off on its own) */
+function anchor(x, y, z) { const p = proj(x, y, z); return [p.X, p.Y, p.z]; }
+/* how far out, in face units, something can sit and still be on the glass */
+const viewX = () => Math.max(0.7, (Math.min(V.cx, V.aw - V.cx) - 10) / V.fit);
+function burst(kind, n = 1) {
+  const g = GEO[S.ch], vx = viewX();
+  for (let i = 0; i < n; i++) {
+    const sd = Math.random() < 0.5 ? -1 : 1;
+    switch (kind) {
+      case 'heart': spawn('heart', anchor(sd * Math.min(rnd(0.82, 1.12), vx - 0.16), rnd(-0.3, 0.25), 0.36), [sd * rnd(0.01, 0.08), -rnd(0.4, 0.7), rnd(0.05, 0.2)], rnd(1.5, 2.2), rnd(0.10, 0.15)); break;
+      case 'spark': { const a = rnd(TAU), r = rnd(1.0, 1.3), lim = vx - 0.12; spawn('spark', anchor(clamp(Math.cos(a) * r, -lim, lim), Math.sin(a) * r * 0.85 - 0.1, 0.3), [Math.cos(a) * 0.16, Math.sin(a) * 0.2 - 0.06, 0.05], rnd(0.6, 1.1), rnd(0.07, 0.13)); break; }
+      case 'sweat': spawn('sweat', anchor(sd * Math.min(rnd(0.80, 0.95), vx - 0.2), rnd(-0.62, -0.4), 0.3), [sd * rnd(0.12, 0.3), -rnd(0.45, 0.8), 0.1], rnd(0.6, 0.9), rnd(0.055, 0.075), { g: 3.0, drag: 0.4 }); break;
+      /* a snort: one small puff from each side of the nose */
+      case 'steam': { const s2 = i % 2 ? 1 : -1; spawn('steam', anchor(s2 * 0.06, g.nose.y + 0.03, 0.32), [s2 * rnd(0.5, 0.85), rnd(0.10, 0.32), 0.2], rnd(0.55, 0.8), rnd(0.05, 0.075), { drag: 2.2 }); break; }
+      case 'zzz': spawn('zzz', anchor(Math.min(0.72, vx - 0.42), -0.62, 0.3), [rnd(0.10, 0.2), -rnd(0.26, 0.36), 0.05], 2.6, 0.13, { drag: 0.1 }); break;
+      case 'note': spawn('note', anchor(sd * Math.min(rnd(0.82, 1.02), vx - 0.18), rnd(-0.5, -0.15), 0.36), [sd * rnd(0.02, 0.1), -rnd(0.3, 0.46), 0.1], 2.0, 0.15, { drag: 0.3 }); break;
+      case 'tear': spawn('tear', anchor(sd * (g.eye.x + 0.05), g.eye.y + g.eye.b * 0.82, 0.14), [sd * 0.04, 0.12, 0.02], 1.3, 0.055, { g: 2.2, drag: 0.2 }); break;
+      case 'impact': { const s2 = i % 2 ? 1 : -1; spawn('spark', anchor(s2 * Math.min(rnd(0.80, 1.0), vx - 0.1), rnd(0.30, 0.66), 0.4), [s2 * rnd(0.3, 0.6), rnd(-0.1, 0.25), 0.1], rnd(0.35, 0.5), rnd(0.10, 0.15)); break; }   /* a knock: stars thrown out past the corners, clear of the features */
+      case 'puff': spawn('puff', anchor(rnd(-0.06, 0.06), g.nose.y + 0.05, 0.32), [rnd(-0.55, 0.55), rnd(0.2, 0.9), rnd(0.4, 1.0)], rnd(0.4, 0.7), rnd(0.025, 0.045), { g: 1.0 }); break;
+      default: break;
+    }
+  }
+}
+
+function updateFx(dt) {
+  const flick = !!C().moteFlicker;
+  for (const m of MOTES) {
+    m.ph += dt * m.sp;
+    m.x -= RB.w * dt * 0.5 * (1.2 + (m.z - ZW) * 0.5);
+    m.z += RB.v * dt * 0.3;
+    if (m.x > 2) m.x -= 4; else if (m.x < -2) m.x += 4;
+    if (m.z > ZG - 0.06) m.z = ZW + 0.14; else if (m.z < ZW + 0.12) m.z = ZG - 0.08;
+    m.wx = m.x + Math.sin(m.ph * 1.3) * 0.22 + Math.sin(m.ph * 0.37 + 2) * 0.15;
+    m.wy = m.y + Math.sin(m.ph * 0.9 + 1) * 0.2;
+    m.a = flick ? 0.5 + 0.35 * Math.sin(S.t * 4 * m.sp + m.ph * 9) : Math.pow(Math.max(0, Math.sin(m.ph * 2.2)), 2);
+    m.g[0] = m.wx; m.g[1] = m.wy; m.g[2] = Math.max(0.7, 1.0 + m.z);
+  }
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const p = PARTS[i]; p.age += dt;
+    if (p.age >= p.life) { PARTS.splice(i, 1); continue; }
+    p.v[1] += p.g * dt;
+    const k = Math.exp(-p.drag * dt); p.v[0] *= k; p.v[2] *= k; if (!p.g) p.v[1] *= k;
+    p.p[0] += p.v[0] * dt; p.p[1] += p.v[1] * dt; p.p[2] += p.v[2] * dt;
+    if (p.p[2] > ZG - 0.04) { p.p[2] = ZG - 0.04; p.v[2] = 0; }
+  }
+  EMOTE.t += dt;
+  for (let i = RIPPLES.length - 1; i >= 0; i--) { RIPPLES[i].t += dt; if (RIPPLES[i].t > 0.6) RIPPLES.splice(i, 1); }
+  /* breath misting the glass when the face comes right up to it */
+  const close = smooth(0.72, 1.25, RIG.lean.x) * (S.asleep ? 0 : 1);
+  if (close > 0.04 && LAST.mouth) {
+    FOG.x = LAST.mouth.x; FOG.y = (LAST.mouth.y + (LAST.nose ? LAST.nose.y : LAST.mouth.y)) * 0.5; FOG.r = 0.5 * LAST.mouth.s;
+    FOG.a = damp(FOG.a, close * (0.72 + 0.28 * Math.sin(S.breathPh)), 2.5, dt);
+  } else FOG.a = damp(FOG.a, 0, 0.5, dt);
+}
+
+/* ---- drawing helpers (on the overlay canvas) ---- */
+function fxCircle(x, y, r) { fg.beginPath(); fg.arc(x, y, Math.max(0.1, r), 0, TAU); fg.fill(); }
+function pathHeart(s) { fg.beginPath(); fg.moveTo(0, s * 0.5); fg.bezierCurveTo(-s * 1.25, -s * 0.3, -s * 0.6, -s * 1.1, 0, -s * 0.42); fg.bezierCurveTo(s * 0.6, -s * 1.1, s * 1.25, -s * 0.3, 0, s * 0.5); fg.closePath(); }
+function pathStar4(s) { fg.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? s * 0.26 : s, a = (i * Math.PI) / 4; fg.lineTo(Math.cos(a) * r, Math.sin(a) * r); } fg.closePath(); }
+function pathDrop(s) { fg.beginPath(); fg.moveTo(0, -s * 1.5); fg.bezierCurveTo(s * 0.9, -s * 0.2, s * 0.85, s * 0.9, 0, s * 0.9); fg.bezierCurveTo(-s * 0.85, s * 0.9, -s * 0.9, -s * 0.2, 0, -s * 1.5); fg.closePath(); }
+const moodCss = (a = 1, lift = 0.35) => ink(S.mood, a, 1, lift);
+
+/* specks: those behind the face go on the face canvas before it is painted, the rest on the overlay */
+function paintMotes(c, near) {
+  const flick = !!C().moteFlicker, m = S.mood;
+  c.globalCompositeOperation = 'lighter';
+  for (const mo of MOTES) {
+    if ((mo.z > 0.02) !== near) continue;
+    const q = projS(mo.wx, mo.wy, mo.z);
+    if (q.x < -30 || q.x > V.w + 30 || q.y < -30 || q.y > V.h + 30 || mo.a < 0.02) continue;
+    const nk = smooth(ZW, ZG, mo.z), blur = nk * nk, r = mo.r * (0.008 + 0.012 * nk) * q.s, a = mo.a * (flick ? 0.9 : 1) * S.enter;
+    const R = r * (2.6 + 2.4 * blur), gr = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
+    gr.addColorStop(0, ink(m, (0.55 - 0.33 * blur) * a, 1, 0.5)); gr.addColorStop(0.22 + 0.4 * blur, ink(m, (0.16 - 0.04 * blur) * a, 1, 0.35)); gr.addColorStop(1, ink(m, 0, 1, 0.3));
+    c.fillStyle = gr; c.beginPath(); c.arc(q.x, q.y, R, 0, TAU); c.fill();
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+
+function pathPuff(s) {
+  fg.beginPath();
+  fg.arc(-s * 0.52, s * 0.12, s * 0.40, Math.PI * 0.55, Math.PI * 1.45);
+  fg.arc(-s * 0.02, -s * 0.22, s * 0.50, Math.PI * 1.08, Math.PI * 1.92);
+  fg.arc(s * 0.52, s * 0.12, s * 0.40, Math.PI * 1.55, Math.PI * 0.45);
+  fg.closePath();
+}
+function drawPart(p, hc) {
+  const k = p.age / p.life, q = projS(p.p[0], p.p[1], p.p[2]);
+  /* things made of light go out by shrinking, not by dimming: a dim one reads as a stain on the glass */
+  const a = Math.min(1, k * 10) * (1 - smooth(0.86, 1, k)), out = 1 - 0.8 * smooth(0.6, 1, k);
+  const sz = p.size * q.s;
+  fg.save(); fg.translate(q.x, q.y); fg.globalAlpha = a;
+  switch (p.kind) {
+    case 'heart': {
+      const s = sz * (0.6 + 0.5 * Math.min(1, k * 5)) * (1 + 0.08 * Math.sin(p.age * 9)) * out;
+      fg.rotate(Math.sin(p.age * 2.2 + p.seed * 6) * 0.25);
+      const hg = fg.createRadialGradient(0, -s * 0.2, s * 0.3, 0, -s * 0.2, s * 2.3);
+      hg.addColorStop(0, `rgba(${hc[0]},${hc[1]},${hc[2]},0.42)`); hg.addColorStop(1, `rgba(${hc[0]},${hc[1]},${hc[2]},0)`);
+      fg.globalCompositeOperation = 'lighter'; fg.fillStyle = hg; fxCircle(0, -s * 0.2, s * 2.3); fg.globalCompositeOperation = 'source-over';
+      pathHeart(s); fg.fillStyle = `rgb(${hc[0]},${hc[1]},${hc[2]})`; fg.fill();
+      fg.fillStyle = 'rgba(255,255,255,0.6)'; fxCircle(-s * 0.36, -s * 0.42, s * 0.16);
+      break;
+    }
+    case 'spark': {
+      fg.globalAlpha = 1; fg.globalCompositeOperation = 'lighter'; fg.rotate(p.seed * 3 + p.age * 2);
+      pathStar4(sz * 1.25 * Math.pow(Math.sin(Math.PI * k), 0.7)); fg.fillStyle = moodCss(1, 0.6); fg.fill();
+      break;
+    }
+    case 'sweat': { const s = sz * out; fg.rotate(Math.atan2(-p.v[0], p.v[1])); pathDrop(s); fg.fillStyle = 'rgba(170,220,255,0.95)'; fg.fill(); fg.fillStyle = 'rgba(255,255,255,0.8)'; fxCircle(-s * 0.25, s * 0.2, s * 0.2); break; }
+    case 'tear': { const s = sz * out; pathDrop(s); fg.fillStyle = 'rgba(150,205,255,0.95)'; fg.fill(); fg.fillStyle = 'rgba(255,255,255,0.85)'; fxCircle(-s * 0.25, s * 0.25, s * 0.22); break; }
+    case 'steam': {                                                       /* a small puff of the face's own light, thinning as it goes */
+      const s = sz * (0.6 + 1.2 * k);
+      fg.globalAlpha = Math.min(1, k * 12) * (1 - k * k); fg.rotate((p.seed - 0.5) * 0.7);
+      pathPuff(s); fg.fillStyle = moodCss(0.2, 0.5); fg.fill();
+      fg.lineJoin = 'round'; fg.lineWidth = Math.max(1.2, s * 0.15 * (1 - 0.5 * k)); fg.strokeStyle = moodCss(0.95, 0.6); fg.stroke();
+      break;
+    }
+    case 'puff': { fg.globalAlpha = a * 0.8; fg.fillStyle = '#ffffff'; fxCircle(0, 0, sz); break; }
+    case 'zzz': {
+      const s = sz * (0.7 + 1.1 * k) * out;
+      fg.font = `600 ${s.toFixed(1)}px Fredoka, ui-rounded, system-ui, sans-serif`; fg.textAlign = 'center'; fg.textBaseline = 'middle';
+      fg.rotate(-0.15 + Math.sin(p.age * 2) * 0.12); fg.fillStyle = moodCss(0.95, 0.6); fg.fillText('z', Math.sin(p.age * 2.4) * s * 0.3, 0);
+      break;
+    }
+    case 'note': {
+      const s = sz * out, col = moodCss(1, 0.5);
+      fg.rotate(Math.sin(p.age * 3 + p.seed * 5) * 0.3);
+      fg.fillStyle = col; fg.beginPath(); fg.ellipse(-s * 0.25, s * 0.45, s * 0.33, s * 0.24, -0.4, 0, TAU); fg.fill();
+      fg.lineWidth = s * 0.13; fg.lineCap = 'round'; fg.strokeStyle = col; fg.beginPath(); fg.moveTo(s * 0.03, s * 0.42); fg.lineTo(s * 0.03, -s * 0.7); fg.quadraticCurveTo(s * 0.5, -s * 0.6, s * 0.55, -s * 0.15); fg.stroke();
+      break;
+    }
+    default: break;
+  }
+  fg.restore();
+}
+
+/* the room streaking past, on the wall behind the face. Only the robot's real motion makes it; the face just holds on. */
+function paintStreaks(c, F) {
+  if (F.streak <= 0.03) return;
+  flat(c); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.globalAlpha = 1;
+  const dir = F.streakDir || 1;
+  for (let i = 0; i < 14; i++) {
+    const dep = hash01(i * 3.7 + 1), y = (hash01(i * 7.3 + 2) * 1.1 - 0.05) * V.h, len = (0.14 + 0.32 * dep) * V.w * F.streak;
+    const u = (hash01(i * 5.1) + S.t * (0.9 + 1.9 * dep)) % 1, x = (dir > 0 ? 1 - u : u) * (V.w + len * 2) - len;
+    const gr = c.createLinearGradient(x, y, x + dir * len, y);
+    gr.addColorStop(0, ink(S.mood, (0.10 + 0.26 * dep) * F.streak, 1, 0.4)); gr.addColorStop(1, ink(S.mood, 0, 1, 0.4));
+    c.strokeStyle = gr; c.lineWidth = 1 + 2.4 * dep; c.beginPath(); c.moveTo(x, y); c.lineTo(x + dir * len, y); c.stroke();
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+
+function drawFx(F) {
+  const d = V.fdpr, hc = C().heart;
+  fg.setTransform(d, 0, 0, d, 0, 0);
+  fg.clearRect(0, 0, V.w, V.h);
+  fg.globalAlpha = 1;
+  paintMotes(fg, true);
+  for (const p of PARTS) drawPart(p, hc);
+  fg.globalCompositeOperation = 'source-over'; fg.globalAlpha = 1;
+
+  /* the cross mark of a temper. It sits on the brow and stays with the face for as long as the temper lasts. */
+  if (S.w.angry > 0.3) {
+    const k = smooth(0.3, 0.75, S.w.angry), q = proj(0.14, GEO[S.ch].brow.y - 0.17, 0.34);
+    const s = 0.125 * q.s * (0.5 + 0.5 * k) * (1 + 0.09 * Math.sin(S.t * 8.5));
+    fg.save(); fg.translate(q.x, q.y); fg.rotate(F.roll + 0.2); fg.globalAlpha = k;
+    fg.strokeStyle = moodCss(1, 0.25); fg.lineWidth = Math.max(1.5, s * 0.2); fg.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { fg.rotate(Math.PI / 2); fg.beginPath(); fg.arc(s * 0.66, s * 0.66, s * 0.44, Math.PI * 1.02, Math.PI * 1.48); fg.stroke(); }
+    fg.restore();
+  }
+  /* stars circling overhead when it is dizzy */
+  if (fx.dizzy > 0.05) {
+    const q = proj(0, -0.98, 0.25);
+    for (let i = 0; i < 3; i++) {
+      const an = S.t * 5 + (i * TAU) / 3, back = Math.sin(an) < 0;
+      fg.save(); fg.translate(q.x + Math.cos(an) * 0.62 * q.s, q.y + Math.sin(an) * 0.14 * q.s); fg.globalAlpha = fx.dizzy * (back ? 0.45 : 1); fg.rotate(an * 1.3);
+      pathStar4(q.s * (back ? 0.07 : 0.1)); fg.fillStyle = '#ffe98a'; fg.fill(); fg.restore();
+    }
+  }
+  /* a "?" or "!" popping up beside the face */
+  if (EMOTE.t < 1.35 && EMOTE.ch) {
+    const k = EMOTE.t, kk = clamp(k / 0.22), pop = 1 + 2.70158 * Math.pow(kk - 1, 3) + 1.70158 * Math.pow(kk - 1, 2);
+    const q = proj(0.92 * EMOTE.side, -0.92, 0.4);
+    const size = 0.42 * q.s * pop;
+    fg.save(); fg.globalAlpha = 1 - smooth(1.1, 1.35, k);
+    fg.translate(clamp(q.x, 34, V.aw - 34), Math.max(q.y - 8 * k, 60)); fg.rotate(0.22 * EMOTE.side);
+    fg.font = `600 ${size.toFixed(1)}px Fredoka, ui-rounded, system-ui, sans-serif`; fg.textAlign = 'center'; fg.textBaseline = 'middle';
+    fg.lineWidth = size * 0.16; fg.lineJoin = 'round'; fg.strokeStyle = 'rgba(4,10,12,0.6)'; fg.strokeText(EMOTE.ch, 0, 0);
+    fg.fillStyle = moodCss(1, 0.5); fg.fillText(EMOTE.ch, 0, 0); fg.restore();
+  }
+
+  /* ---- the glass itself: breath and touches. Its faint reflection is a layer of its own, moved in ui.js ---- */
+  if (FOG.a > 0.01) {
+    const g = fg.createRadialGradient(FOG.x, FOG.y, 0, FOG.x, FOG.y, FOG.r);
+    g.addColorStop(0, `rgba(235,245,255,${(0.22 * FOG.a).toFixed(3)})`); g.addColorStop(0.6, `rgba(235,245,255,${(0.10 * FOG.a).toFixed(3)})`); g.addColorStop(1, 'rgba(235,245,255,0)');
+    fg.fillStyle = g; fg.fillRect(FOG.x - FOG.r, FOG.y - FOG.r, FOG.r * 2, FOG.r * 2);
+  }
+  for (const r of RIPPLES) {
+    const k = r.t / 0.6;
+    fg.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - k)).toFixed(3)})`; fg.lineWidth = 2 * (1 - k) + 0.5;
+    fg.beginPath(); fg.arc(r.x, r.y, 8 + 44 * (1 - Math.pow(1 - k, 2)), 0, TAU); fg.stroke();
+  }
+  if (S.curtain > 0.005) { fg.fillStyle = `rgba(2,4,6,${clamp(S.curtain).toFixed(3)})`; fg.fillRect(0, 0, V.w, V.h); }
+}
+
+/* ---------- ui: touch, the robot panel, sound, and the frame loop ---------- */
+const app = $('app'), elCap = $('capText'), elHint = $('hint'), elPanel = $('panel'), elJoy = $('joy'), elKnob = $('joyKnob'), elMini = $('mini'), elPhone = $('phone'), elGlass = $('glass'), elSheen = $('sheen'), elIntro = $('intro'), btnHelp = $('btnHelp');
+const EMBED = app.classList.contains('embed');                           /* the face alone, inside an app on the robot's phone */
+const chipEls = Array.from(document.querySelectorAll('[data-emo]'));
+const elName = $('btnName'), elNameText = $('whoName');
+const moveEls = Array.from(document.querySelectorAll('[data-robot]'));
+const LAY = { cx: 195, cy: 400, fit: 170, desk: false, side: false, tabs: true, mini: false };
+/* a pair is [where the controls wait behind two buttons, where they are always on show] */
+const HINTS = ['Stroke its face', 'Tap › to meet the others', 'Boop the nose', ['Open Feelings to try each mood', ''], 'Hold a finger still on the glass', 'Tap the glass to get its attention', 'Poke an eye, if you dare', 'Flick an ear', 'Leave it alone and watch the mood drift', ['Open Robot and take it for a drive', 'Drive the robot and watch the layers slide']];
+const hintAt = (i) => { const h = HINTS[i]; return typeof h === 'string' ? h : app.classList.contains('clean') ? '' : h[LAY.tabs ? 0 : 1]; };
+
+/* ---------- sound (off until asked for) ---------- */
+const AU = { on: false, ctx: null, master: null, purrG: null, purrO: null };
+function audioInit() {
+  if (AU.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    AU.ctx = new AC(); AU.master = AU.ctx.createGain(); AU.master.gain.value = 0.5; AU.master.connect(AU.ctx.destination);
+    const o = AU.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 27;
+    const lp = AU.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
+    AU.purrG = AU.ctx.createGain(); AU.purrG.gain.value = 0;
+    o.connect(lp); lp.connect(AU.purrG); AU.purrG.connect(AU.master); o.start(); AU.purrO = o;
+  } catch (_) { AU.ctx = null; }
+}
+function audioKick() { if (AU.on && AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => {}); }
+function tone(f0, f1, dur, o = {}) {
+  if (!AU.on || !AU.ctx) return;
+  try {
+    const c = AU.ctx, t = c.currentTime + (o.at || 0), osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || C().wave;
+    osc.frequency.setValueAtTime(f0, t); osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib; lg.gain.value = f0 * 0.03; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    const vol = (o.vol || 0.2) * (osc.type === 'square' ? 0.3 : 1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(AU.master); osc.start(t); osc.stop(t + dur + 0.05);
+  } catch (_) { /* sound is optional */ }
+}
+function sfx(name) {
+  if (!AU.on || !AU.ctx) return;
+  const c = C(), m = c.voice;
+  switch (name) {
+    case 'boop': tone(640 * m, 900 * m, 0.09); break;
+    case 'poke': tone(760 * m, 540 * m, 0.08); break;
+    case 'boing': tone(300 * m, 620 * m, 0.16, { vib: 26, vol: 0.16 }); break;
+    case 'tap': tone(300, 180, 0.05, { type: 'triangle', vol: 0.25 }); break;
+    case 'curious': tone(420 * m, 760 * m, 0.22, { vib: 18 }); break;
+    case 'happy': tone(520 * m, 660 * m, 0.12); tone(700 * m, 880 * m, 0.16, { at: 0.13 }); break;
+    case 'love': tone(480 * m, 620 * m, 0.3, { vib: 9, vol: 0.14 }); break;
+    case 'excited': for (let i = 0; i < 3; i++) tone((600 + i * 140) * m, (760 + i * 140) * m, 0.08, { at: i * 0.09 }); break;
+    case 'angry': case 'growl': tone(c.growl, c.growl * 0.72, 0.5, { type: 'sawtooth', vib: 31, vol: 0.2 }); break;
+    case 'scared': tone(980 * m, 520 * m, 0.18, { vib: 40 }); break;
+    case 'sad': tone(440 * m, 300 * m, 0.55, { vib: 6, vol: 0.14 }); break;
+    case 'tired': tone(300 * m, 420 * m, 0.4, { vol: 0.12 }); tone(420 * m, 220 * m, 0.7, { at: 0.4, vol: 0.12 }); break;
+    case 'sleep': tone(260 * m, 200 * m, 0.6, { vol: 0.08 }); break;
+    case 'zoom': for (let i = 0; i < 4; i++) tone((500 + i * 120) * m, (640 + i * 150) * m, 0.07, { at: i * 0.07 }); break;
+    case 'dash': tone(380 * m, 620 * m, 0.1, { vol: 0.1 }); break;
+    case 'chirp': tone(820 * m, 1180 * m, 0.1, { vib: 30 }); break;
+    case 'bump': tone(120, 50, 0.16, { type: 'triangle', vol: 0.45 }); break;
+    case 'dizzy': tone(700 * m, 380 * m, 0.7, { vib: 7, vol: 0.14 }); break;
+    case 'sneeze': tone(1200, 300, 0.12, { type: 'triangle', vol: 0.25 }); break;
+    default: break;
+  }
+}
+
+/* ---------- touch ---------- */
+function stagePos(e) {
+  const r = stage.getBoundingClientRect();
+  return [((e.clientX - r.left) * stage.clientWidth) / Math.max(1, r.width), ((e.clientY - r.top) * stage.clientHeight) / Math.max(1, r.height)];
+}
+function setPT(x, y) { PT.x = x; PT.y = y; PT.fx = (x - V.cx) / V.fit; PT.fy = (y - V.cy) / V.fit; }
+/* what is under a point on the glass: an eye, the nose, an ear, the face, or nothing */
+function zoneAt(x, y) {
+  const g = GEO[S.ch];
+  for (let i = 0; i < 2; i++) {
+    const q = proj((i ? 1 : -1) * g.eye.x, g.eye.y, g.eye.z);
+    if (((x - q.x) / (g.eye.a * 1.08 * q.s)) ** 2 + ((y - q.y) / (g.eye.b * 1.08 * q.s)) ** 2 < 1) return i ? 'eyeR' : 'eyeL';
+  }
+  const n = proj(0, g.nose.y, g.nose.z);
+  if (Math.hypot(x - n.x, y - n.y) < 0.125 * n.s) return 'nose';
+  for (const sd of [-1, 1]) {
+    const e = earAt(g, sd), q = proj(e[0], e[1], e[2]);
+    if (Math.hypot(x - q.x, y - q.y) < 0.25 * q.s) return sd < 0 ? 'earL' : 'earR';
+  }
+  const f = proj(0, g.face.cy, 0);
+  return ((x - f.x) / (g.face.rx * f.s)) ** 2 + ((y - f.y) / (g.face.ry * f.s)) ** 2 < 1 ? 'face' : 'air';
+}
+const onFace = (z) => z !== 'air' && z !== 'earL' && z !== 'earR';
+function userTouched() {
+  const away = S.sinceUser;
+  touched(); S.sinceUser = 0;
+  if (!S.met) { S.met = true; }
+  if (away > 50 && S.bond > 0.3 && !S.asleep) { feel('excited', 0.7, 'you came back'); calmDown('sad', 1); }
+}
+function poke(z) {
+  const c = C();
+  S.pokes += 1;
+  act(z === 'eyeL' ? 'flinchL' : 'flinchR'); sfx('poke');
+  if (S.pokes >= c.pokeSad) { feel('sad', 0.7, 'hurt feelings'); calmDown('angry', 0.5); }
+  else if (S.pokes >= 1.8) feel('angry', 0.42, c.pokeWhy);
+  else { feel('angry', 0.22, 'poked in the eye'); feel('scared', 0.2, 'poked in the eye'); }
+  calmDown('happy', 0.3); calmDown('love', 0.4);
+  S.bond = Math.max(0, S.bond - 0.04);
+}
+function boop() {
+  if (S.dom === 'angry') { feel('angry', 0.12, 'not in the mood'); act('huff'); return; }
+  S.boops += 1;
+  if (S.boops >= 2.5 && !hasAct('sneeze')) { S.boops = 0; act('sneeze'); feel('happy', 0.3, 'that tickled'); }
+  else { act('boop'); sfx('boop'); feel('happy', 0.3, 'a boop on the nose'); feel('love', 0.16, 'a boop on the nose'); }
+  calmDown('sad', 0.3); calmDown('scared', 0.2);
+}
+function earFlick(z) {
+  const e = RIG.ear[z === 'earL' ? 0 : 1];
+  e.o.v += 9; e.b.v -= 6; sfx('boing');
+  if (S.asleep) return;
+  S.flicks += 1;
+  if (S.flicks > 3.2) feel('angry', 0.3, C().earWhy);
+  else { feel('curious', 0.3, 'a flick on the ear'); if (S.drives.angry < 0.4) feel('happy', 0.12, 'a flick on the ear'); }
+}
+function tapGlass() {
+  sfx('tap');
+  if (PT.taps.length >= 4) { feel('angry', 0.45, 'too much tapping'); calmDown('curious', 0.7); return; }
+  feel('curious', 0.55, 'you tapped the glass'); earTwitch();
+}
+function facePat() {
+  if (PT.taps.length >= 4) { feel('angry', 0.3, 'stop tapping'); return; }
+  RIG.dy.v += 0.9; RIG.lean.v -= 2.2; sfx('boop');
+  if (S.drives.angry < 0.4) feel('happy', 0.22, 'a little pat');
+}
+function pet(dist) {
+  const why = C().petWhy;
+  PT.petT = 0;
+  S.pokes = Math.max(0, S.pokes - dist * 0.6); S.flicks = Math.max(0, S.flicks - dist * 0.5);
+  if (S.asleep) return;
+  if (S.drives.angry > 0.45) { calmDown('angry', dist * 0.5); S.cause.angry = 'starting to calm down'; return; }
+  calmDown('angry', dist * 0.4); calmDown('scared', dist * 0.6);
+  if (S.drives.sad > 0.35) { calmDown('sad', dist * 0.45); S.cause.sad = 'feeling a little better'; feel('love', dist * 0.2, why); return; }
+  calmDown('sad', dist * 0.45);
+  feel('love', dist * 0.5, why);
+  feel('happy', dist * 0.2, why);
+  S.petAcc += dist;
+  if (S.petAcc > 1.5) { S.petAcc = 0; burst('heart', 1); }
+}
+function onDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (PT.down) return;
+  const [x, y] = stagePos(e);
+  PT.down = true; PT.id = e.pointerId; PT.type = e.pointerType || 'mouse';
+  setPT(x, y); PT.sx = PT.lastX = PT.hx = x; PT.sy = PT.lastY = PT.hy = y; PT.t0 = S.t; PT.lastT = performance.now();
+  PT.moved = 0; PT.stroke = 0; PT.holdT = 0; PT.speed = 0; PT.whoosh = false;
+  PT.zone = zoneAt(x, y); PT.hoverT = 0;
+  try { stage.setPointerCapture(e.pointerId); } catch (_) { /* fine without capture */ }
+  ripple(x, y); userTouched(); audioKick();
+  PT.pendingPoke = PT.zone === 'eyeL' || PT.zone === 'eyeR' ? PT.zone : null;
+  if (PT.zone === 'earL' || PT.zone === 'earR') earFlick(PT.zone);
+  if (S.asleep) {
+    if (PT.zone === 'nose') wake('gentle');
+    else if (PT.zone === 'air') { earTwitch(); S.stir += 1; if (S.stir >= 2) { S.stir = 0; wake('gentle'); } }
+    return;
+  }
+  if (Z.on) return;
+  if (PT.zone === 'nose') boop();
+}
+function onMove(e) {
+  const [x, y] = stagePos(e), now = performance.now();
+  if (PT.down && e.pointerId !== PT.id) return;
+  const dts = Math.max(1, now - PT.lastT) / 1000, dist = Math.hypot(x - PT.lastX, y - PT.lastY) / V.fit;
+  PT.speed = lerp(PT.speed, dist / dts, 0.5);
+  const wasAway = PT.hoverT > 4;
+  PT.lastX = x; PT.lastY = y; PT.lastT = now; setPT(x, y); PT.hoverT = 0;
+  PT.type = e.pointerType || 'mouse';
+  if (!PT.down) {
+    if (wasAway && !S.asleep && !Z.on && S.idleT > 3) feel('curious', 0.4, 'something is moving out there');
+    return;
+  }
+  PT.moved += dist;
+  if (PT.moved > 0.1) PT.pendingPoke = null;
+  if (Math.hypot(x - PT.hx, y - PT.hy) > 12) { PT.holdT = 0; PT.hx = x; PT.hy = y; }
+  if (Z.on) return;
+  if (onFace(zoneAt(x, y))) {
+    PT.stroke += dist;
+    if (PT.stroke > 0.3) pet(dist);
+  } else if (PT.zone === 'air' && PT.stroke < 0.3 && PT.speed > 8 && !PT.whoosh && !S.asleep) {
+    const g = GEO[S.ch], f = proj(0, g.face.cy, 0);
+    if (Math.hypot(x - f.x, y - f.y) < 1.7 * f.s) { PT.whoosh = true; act('startle'); feel('scared', 0.5, 'something whooshed past'); }
+  }
+}
+function onUp(e) {
+  if (!PT.down || (e.pointerId !== undefined && e.pointerId !== PT.id)) return;
+  PT.down = false; PT.linger = 0.9;
+  const dur = S.t - PT.t0, tap = dur < 0.35 && PT.moved < 0.09;
+  const pk = PT.pendingPoke; PT.pendingPoke = null;
+  /* only a touch that ends as a tap on the glass counts as tapping: a stroke, a held finger or a boop does not */
+  if (tap && (PT.zone === 'air' || PT.zone === 'face')) { PT.taps = PT.taps.filter((t) => S.t - t < 1.8); PT.taps.push(S.t); }
+  if (Z.on) return;
+  if (S.asleep) { if (tap && (pk || PT.taps.length >= 3)) wake('rude'); else if (tap && PT.zone === 'face') wake('gentle'); return; }
+  if (pk && PT.moved < 0.1) { poke(pk); return; }
+  if (!tap) return;
+  if (PT.zone === 'air') tapGlass(); else if (PT.zone === 'face') facePat();
+}
+/* a touch the system took away (an edge swipe, an alert) is not a tap or a poke: it just ends */
+function onCancel(e) { if (PT.down && e.pointerId === PT.id) { PT.down = false; PT.pendingPoke = null; } }
+function updatePointer(dt) {
+  PT.hoverT += dt; PT.petT += dt; PT.linger = Math.max(0, PT.linger - dt);
+  S.sinceUser += dt; S.pokes = Math.max(0, S.pokes - dt / 14); S.boops = Math.max(0, S.boops - dt / 8); S.flicks = Math.max(0, S.flicks - dt / 6);
+  let pr = 0;
+  if (PT.down) {
+    PT.holdT += dt; PT.hoverT = 0;
+    if (!S.asleep && !Z.on) {
+      if (PT.pendingPoke && PT.holdT > 0.22 && PT.moved < 0.1) { poke(PT.pendingPoke); PT.pendingPoke = null; }
+      if ((PT.zone === 'air' || PT.zone === 'face') && PT.holdT > 0.4 && PT.stroke < 0.3) {
+        /* a finger held still: all its attention goes there, cross-eyed, and then it warms to the company */
+        if (S.w.scared > 0.4) { calmDown('scared', dt * 0.5); S.cause.scared = 'your hand is steady'; }
+        else if (S.dom !== 'angry') {
+          pr = 1;
+          if (PT.holdT < 1.4) feel('curious', dt * 0.55, 'what is that on the glass');
+          else { calmDown('sad', dt * 0.3); if (S.drives.angry < 0.4) feel('love', dt * 0.26, C().holdWhy); }
+        }
+      }
+    }
+  }
+  S.press = damp(S.press, pr, pr ? 3.2 : 6, dt);
+  if (!S.asleep && !Z.on && S.met && S.sinceUser > 50 && S.bond > 0.3) feel('sad', (dt / 20) * S.bond, 'misses you');
+}
+
+/* ---------- switching between the two ---------- */
+function resetMind() {
+  Object.assign(S.drives, { curious: 0.3, love: 0, angry: 0, excited: 0.6, scared: 0, happy: 0.5, sad: 0, playful: 0.15 });
+  S.energy = 0.8; S.bond = 0.2; S.asleep = false; S.sleepT = 0; S.idleT = 0; S.sinceUser = 0; S.pinned = null; S.acts.length = 0;
+  S.cause = { excited: 'saying hello' }; S.dom = 'neutral'; S.domT = 0;
+  EMOS.forEach((e) => { S.w[e] = e === 'neutral' ? 1 : 0; });
+  S.pokes = 0; S.boops = 0; S.flicks = 0; S.press = 0; S.pant = 0; S.purr = 0; S.stir = 0; S.behT = 2; S.shake = 0; S.streak = 0;
+  Z.on = false; Z.rest = 0; Z.mode = '';          /* the robot carries on with whatever it was doing: nothing on the face side reaches it */
+  B.phase = 0; B.next = 0.8; B.val = 0; fxReset();
+}
+function settle() {
+  for (const k of ['tx', 'ty', 'roll', 'lean', 'dx', 'dy', 'px', 'py']) RIG[k].snap(0);
+  RIG.dy.snap((1 - S.enter) * 2.6);
+  for (let i = 0; i < 60; i++) updateRig(1 / 60, null);
+}
+function loadChar(ch) {
+  S.ch = ch; app.dataset.char = ch; document.documentElement.setAttribute('data-char', ch);
+  const ui = PALETTE[ch].ui, rs = document.documentElement.style;
+  for (const k in ui) rs.setProperty('--' + k, ui[k]);                  /* the controls take on its colours */
+  resetMind(); initMotes(); PARTS.length = 0; FOG.a = 0;
+  updateAffect(1 / 60); paintChips(); settle(); refreshUI();
+}
+function switchChar(ch) { if (S.ch !== ch && !S.switching && CHARS[ch]) S.switching = { to: ch, t: 0 }; }
+/* the faces take turns. A turn is paused while someone is playing with the one on the glass. */
+const CYC = { on: !EMBED, every: 40, t: 0 };
+function nextChar(dir) {
+  if (S.switching) return;
+  const n = CHAR_IDS.length, i = CHAR_IDS.indexOf(S.ch);
+  switchChar(CHAR_IDS[(i + (dir < 0 ? -1 : 1) + n) % n]); CYC.t = 0;
+}
+function setCycle(on, every) { CYC.on = !!on; if (every) CYC.every = clamp(+every || 40, 5, 3600); CYC.t = 0; refreshUI(); return CYC.on; }
+function updateCycle(dt) {
+  if (!CYC.on || S.switching || PT.down || RB.joyOn || S.sinceUser < 4) return;
+  CYC.t += dt;
+  if (CYC.t >= CYC.every) nextChar(1);
+}
+function updateSwitch(dt) {
+  const sw = S.switching;
+  if (!sw) { S.enter = Math.min(1, S.enter + dt * 2.4); S.curtain = Math.max(0, S.curtain - dt * 3.5); return; }
+  sw.t += dt;
+  S.enter = Math.max(0, S.enter - dt * 3.4); S.curtain = Math.min(1, S.curtain + dt * 3.6);
+  if (sw.t > 0.36) { S.enter = 0; S.switching = null; loadChar(sw.to); }
+}
+
+/* ---------- feelings chips, caption, hints ---------- */
+function paintChips() {
+  const pal = PALETTE[S.ch].mood;
+  for (const el of chipEls) { const e = el.dataset.emo; el.style.setProperty('--c', e === 'auto' ? 'rgb(236,244,242)' : ink(pal[e], 1, 1, 0.12)); }
+}
+function pin(e) {
+  userTouched();
+  const was = S.pinned;
+  if (was && (S.cause[was] === 'because you asked' || S.cause[was] === 'burning off energy')) delete S.cause[was];   /* a reason that only held while it was asked for */
+  if (e === 'auto' || was === e) {
+    if (was && S.drives[was] !== undefined) S.drives[was] = Math.max(S.drives[was], 0.7);
+    S.pinned = null;
+  } else {
+    S.pinned = e; S.cause[e] = e === 'zoomies' ? 'burning off energy' : 'because you asked';
+    if (e !== 'zoomies' && Z.on) endZoom();
+  }
+  refreshUI();
+}
+let lastCap = '', lastMood = '', lastLbl = '', lastCyc = '';
+function refreshUI() {
+  const txt = captionText();
+  if (txt !== lastCap) { lastCap = txt; elCap.textContent = txt; }
+  const lbl = `${C().label}, a face made of light behind the glass. ${txt}. Touch it to play.`;
+  if (lbl !== lastLbl) { lastLbl = lbl; stage.setAttribute('aria-label', lbl); }
+  const mood = moodCss(1, 0.25);
+  if (mood !== lastMood) { lastMood = mood; app.style.setProperty('--mood', mood); }
+  if (elName) {
+    const nm = C().label;
+    if (elNameText.textContent !== nm) elNameText.textContent = nm;
+    const on = String(CYC.on), al = CYC.on ? `${nm}. Changing to the next face every ${Math.round(CYC.every)} seconds. Tap to stay with ${nm}.` : `${nm}. Tap to take turns with the others.`;
+    if (elName.getAttribute('aria-pressed') !== on) elName.setAttribute('aria-pressed', on);
+    if (elName.getAttribute('aria-label') !== al) elName.setAttribute('aria-label', al);
+    const k = (CYC.on ? clamp(CYC.t / CYC.every) : 0).toFixed(2);
+    if (k !== lastCyc) { lastCyc = k; elName.style.setProperty('--cyc', k); }
+  }
+  const live = S.dom === 'sleep' ? 'tired' : S.dom;
+  for (const el of chipEls) {
+    const e = el.dataset.emo, on = String(S.pinned ? S.pinned === e : e === 'auto');
+    if (el.getAttribute('aria-pressed') !== on) el.setAttribute('aria-pressed', on);
+    el.classList.toggle('live', e === live);
+  }
+  for (const el of moveEls) if (el.dataset.robot === 'wander') { const on = String(RB.wander); if (el.getAttribute('aria-pressed') !== on) el.setAttribute('aria-pressed', on); }
+}
+let hintI = 0, hintT = 6, hintRounds = 0;
+function updateHint(dt) {
+  if (EMBED || hintRounds > 1) return;
+  hintT -= dt;
+  if (hintT > 0) return;
+  hintT = 6.5; hintI = (hintI + 1) % HINTS.length;
+  for (let n = 0; n < 2 && !hintAt(hintI); n++) hintI = (hintI + 1) % HINTS.length;   /* some only make sense with the controls at hand */
+  if (hintI === 0) hintRounds++;
+  elHint.classList.remove('show');
+  if (hintRounds > 1) return;
+  setTimeout(() => { elHint.textContent = hintAt(hintI); elHint.classList.add('show'); }, 340);
+}
+
+/* ---------- robot panel ---------- */
+let joyId = null;
+function joySet(e) {
+  const r = elJoy.getBoundingClientRect(), R = r.width / 2, lim = R * 0.56;
+  let x = (e.clientX - r.left - R) / lim, y = (e.clientY - r.top - R) / lim;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  RB.joy = [x, y]; RB.joyOn = true; RB.script = null;
+  elKnob.style.transform = `translate(${(x * lim).toFixed(1)}px, ${(y * lim).toFixed(1)}px)`;
+}
+function joyEnd(e) { if (e && e.pointerId !== undefined && e.pointerId !== joyId) return; joyId = null; RB.joy = [0, 0]; RB.joyOn = false; elKnob.style.transform = ''; }
+const KEYS = {};
+function keyDrive() {
+  const x = (KEYS.ArrowRight ? 1 : 0) - (KEYS.ArrowLeft ? 1 : 0), y = (KEYS.ArrowDown ? 1 : 0) - (KEYS.ArrowUp ? 1 : 0);
+  if (joyId !== null) return;
+  RB.joy = [x, y]; RB.joyOn = x !== 0 || y !== 0;
+  if (RB.joyOn) RB.script = null;                                         /* the keys take over from a move that is running, as the stick does */
+  elKnob.style.transform = RB.joyOn ? `translate(${x * 14}px, ${y * 14}px)` : '';
+}
+/* the little map: the robot seen from above, with the path it has driven */
+const miniCtx = elMini ? elMini.getContext('2d') : null;
+let miniKey = '';
+function drawMini() {
+  if (!miniCtx || !LAY.mini) return;
+  const key = `${RB.x.toFixed(2)} ${RB.y.toFixed(2)} ${RB.heading.toFixed(2)} ${RB.lift.toFixed(2)} ${RB.roll.toFixed(2)} ${lastMood}`;
+  if (key === miniKey) return;                                           /* a parked robot needs no redrawing */
+  miniKey = key;
+  const c = miniCtx, w = elMini.width, u = w / 56, sc = 9 * u, h = RB.heading, sh = Math.sin(h), ch = Math.cos(h);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); c.translate(w / 2, w / 2);
+  const toMini = (wx, wy) => { const dx = wx - RB.x, dy = wy - RB.y; return [(dx * ch - dy * sh) * sc, -(dx * sh + dy * ch) * sc]; };
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  const gx0 = Math.round(RB.x), gy0 = Math.round(RB.y);
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const p = toMini(gx0 + i, gy0 + j); if (Math.abs(p[0]) < w / 2 && Math.abs(p[1]) < w / 2) { c.beginPath(); c.arc(p[0], p[1], 1.1 * u, 0, TAU); c.fill(); } }
+  if (RB.trail.length > 1) {
+    c.strokeStyle = moodCss(0.55, 0.3); c.lineWidth = 1.6 * u; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+    RB.trail.forEach((t, i) => { const p = toMini(t[0], t[1]); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); });
+    c.lineTo(0, 0); c.stroke();
+  }
+  const lift = RB.lift, r = (7 + 2.5 * lift) * u;
+  if (lift > 0.03) { c.fillStyle = `rgba(0,0,0,${0.35 * lift})`; c.beginPath(); c.arc(2 * u * lift, 4 * u * lift, 7 * u, 0, TAU); c.fill(); }
+  c.save(); c.rotate(RB.roll * 0.8);
+  c.fillStyle = moodCss(1, 0.25); c.beginPath(); c.moveTo(0, -r * 1.25); c.lineTo(r * 0.95, r * 0.8); c.quadraticCurveTo(0, r * 1.2, -r * 0.95, r * 0.8); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(4,10,12,0.75)'; c.beginPath(); c.arc(0, r * 0.1, r * 0.3, 0, TAU); c.fill();
+  c.restore();
+}
+/* the robot carries the phone, so the whole pane moves with it: tipped, jolted, lifted. The face inside only reacts. */
+let lastDev = '', devEl = null;
+function moveDevice() {
+  if (EMBED) return;                                                      /* on a real robot the phone itself moves */
+  const d = LAY.desk, el = d ? elPhone : elGlass, k = S.calm ? 0.35 : 1;
+  if (devEl && devEl !== el) { devEl.style.transform = ''; lastDev = ''; }
+  devEl = el;
+  const jx = S.shake * Math.sin(S.t * 67) * (d ? 9 : 5), jy = S.shake * Math.sin(S.t * 59 + 1) * (d ? 6 : 3);
+  const rot = (RB.roll * (d ? 20 : 7) + clamp(RB.w, -3, 3) * clamp(RB.v, -1.4, 1.4) * (d ? 1.3 : 0.5)) * k;
+  const tx = (clamp(-RB.w, -3.5, 3.5) * (d ? 7 : 2) + jx) * k, ty = (-RB.lift * (d ? 44 : 14) - RB.pitch * (d ? 40 : 12) + jy) * k;
+  const ry = d ? clamp(RB.w, -3.5, 3.5) * -4.5 * k : 0, rx = d ? RB.pitch * 30 * k : 0;
+  const s = Math.abs(rot) < 0.02 && Math.abs(tx) < 0.1 && Math.abs(ty) < 0.1 && Math.abs(ry) < 0.05
+    ? '' : `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg)` + (d ? ` rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)` : '');
+  if (s !== lastDev) { el.style.transform = s; lastDev = s; }
+}
+
+/* ---------- layout ---------- */
+const mq = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+let lastDock = '';
+function layout() {
+  sizeCanvases();
+  LAY.desk = !EMBED && mq('(min-width: 980px) and (min-height: 620px)');
+  LAY.side = !EMBED && !LAY.desk && mq('(max-height: 520px) and (min-width: 600px)');   /* a phone on its side: the controls sit at the right */
+  LAY.tabs = !EMBED && !LAY.desk && !LAY.side;                                 /* a phone held upright: the controls wait behind two buttons */
+  if (LAY.desk && app.classList.contains('help')) setHelp(false);              /* beside a desktop phone the list is always on show */
+  const clean = app.classList.contains('clean');
+  const cap = $('caption'), hud = $('hud'), who = $('who');
+  /* offsets ignore transforms, so a sliding panel or a tilted phone cannot skew any of this */
+  const dock = LAY.tabs && !clean ? elPanel.offsetHeight : 0;
+  const dockCss = dock + 'px';
+  if (dockCss !== lastDock) { lastDock = dockCss; app.style.setProperty('--dock', dockCss); }
+  const top = EMBED ? V.h * 0.05 : Math.max(40, hud.offsetTop - stage.offsetTop + Math.max(cap.offsetTop + cap.offsetHeight, who.offsetTop + who.offsetHeight) + 6);
+  const bottom = EMBED ? V.h * 0.95 : V.h - dock - (LAY.desk ? 44 : 30);      /* room under the face for one line of suggestion */
+  const right = LAY.side && !clean ? V.w - elPanel.offsetWidth : V.w;
+  const span = Math.max(120, bottom - top);
+  LAY.cx = right / 2; V.aw = right;
+  LAY.fit = Math.min(0.44 * right, 0.455 * span);
+  LAY.cy = top + span * 0.47 + LAY.fit * 0.19;
+  LAY.mini = !!elMini && elMini.offsetWidth > 0;
+  if (running) render();                                                       /* a resized canvas is repainted before anyone sees it empty */
+}
+
+/* ---------- the two sheets of controls on a phone, and the list of things to try ---------- */
+const tabEls = { feel: $('tabFeel'), robot: $('tabRobot') };
+function setSheet(name) {
+  if (name) app.dataset.sheet = name; else delete app.dataset.sheet;
+  for (const k in tabEls) tabEls[k].setAttribute('aria-expanded', String(k === name));
+  layout();
+}
+function resume() { if (!document.hidden && !app.classList.contains('help')) start(); }
+function setHelp(on) {
+  on = !!on && !LAY.desk;
+  if (app.classList.contains('help') === on) return;
+  app.classList.toggle('help', on);
+  btnHelp.setAttribute('aria-expanded', String(on));
+  if (on) { elIntro.setAttribute('role', 'dialog'); elIntro.setAttribute('aria-modal', 'true'); } else { elIntro.removeAttribute('role'); elIntro.removeAttribute('aria-modal'); }
+  elPhone.inert = on; elPanel.inert = on;                                  /* nothing behind the list can be reached, or needs drawing, while it is open */
+  if (on) { keysOff(); joyEnd(); stop(); $('btnCloseIntro').focus(); } else { resume(); if (!LAY.desk) btnHelp.focus(); }
+}
+
+/* ---------- frame loop ---------- */
+let running = false, raf = 0, lastT = 0, fAcc = 0, wAcc = 0, fN = 0, fastN = 0, upAt = -9, uiT = 0, workT = 0;
+function tick(dt) {
+  S.t += dt; S.dtLast = dt;
+  updatePointer(dt); updateRobot(dt); updateCycle(dt); updateSwitch(dt); updateAffect(dt); updateActs(dt); behave(dt);
+  const zoom = updateZoom(dt);
+  updateGaze(dt, zoom); updateBlink(dt); updatePupil(dt); updateRig(dt, zoom); updateFx(dt);
+  V.cx = damp(V.cx, LAY.cx, 7, dt); V.cy = damp(V.cy, LAY.cy, 7, dt); V.fit = damp(V.fit, LAY.fit, 7, dt);
+  if (AU.purrG) { const c = C(); AU.purrG.gain.value = AU.on && c.purrHz ? clamp(S.purr) * c.purrVol : 0; AU.purrO.frequency.value = c.purrHz || 27; }
+}
+function render() {
+  const F = packFrame();
+  setCam(F);
+  paintWall(fc, F); paintStreaks(fc, F); paintMotes(fc, false); paintFace(fc, F);
+  drawFx(F); drawMini(); moveDevice(); moveSheen();
+}
+let lastSheen = '', lastSheenA = '';
+function moveSheen() {
+  const s = (-CAM.px * V.w * 0.22).toFixed(1), o = (1 - clamp(S.curtain)).toFixed(2);
+  if (s !== lastSheen) { lastSheen = s; elSheen.style.transform = `translate3d(${s}px,0,0)`; }
+  if (o !== lastSheenA) { lastSheenA = o; elSheen.style.opacity = o; }
+}
+/* keep it smooth by trading sharpness, never smoothness. But only when sharpness is what costs the time:
+   a browser that hands out 30 frames a second (Low Power Mode, or a page nobody has touched yet) is not a slow phone. */
+const GOV = { slowAt: 0.0235, probe: null };
+function adapt(raw, work) {
+  fAcc += raw; wAcc += work; fN++;
+  if (fN < 24) return;
+  const avg = fAcc / fN, wk = wAcc / fN; fAcc = 0; wAcc = 0; fN = 0;
+  if (GOV.probe) {                                                        /* sharpness was lowered last time to see whether that helps */
+    const p = GOV.probe; GOV.probe = null;
+    if (avg > p.avg * 0.88) {                                             /* it did not */
+      if (!p.deep && V.scale > 0.76) {                                    /* a screen locks to whole frames, so a small step can fall short. Try a big one, once. */
+        GOV.probe = { from: p.from, max: p.max, avg: p.avg, deep: true };
+        V.scale = Math.max(0.75, p.from * 0.6); applyFaceSize(); fastN = 0; return;
+      }
+      /* still no better with far fewer pixels. The clock is capped: put the sharpness back and call this pace normal */
+      GOV.slowAt = Math.max(GOV.slowAt, avg * 1.3); V.maxScale = p.max; V.scale = p.from; applyFaceSize(); fastN = 0; return;
+    }
+  }
+  if (avg < GOV.slowAt * 0.5) GOV.slowAt = Math.max(0.0235, avg * 1.4);    /* the clock sped up again (first touch, Low Power Mode off) */
+  if (avg > GOV.slowAt && V.scale > 0.75) {
+    if (wk < 0.009 && avg < GOV.slowAt * 1.75) GOV.probe = { from: V.scale, max: V.maxScale, avg };   /* the drawing itself was quick, so check before trusting the clock */
+    if (S.t - upAt < 4) V.maxScale = Math.max(0.75, V.scale * 0.9);
+    V.scale = Math.max(0.75, V.scale * (avg > GOV.slowAt * 1.7 ? 0.72 : 0.86)); applyFaceSize(); fastN = 0;
+  } else if (avg < GOV.slowAt * 0.8 && V.scale < V.maxScale - 0.01) {
+    if (++fastN >= 4) { V.scale = Math.min(V.maxScale, V.scale * 1.12); applyFaceSize(); fastN = 0; upAt = S.t; }
+  } else fastN = 0;
+}
+let frameErrs = 0;
+function frame(now) {
+  if (!running) return;
+  raf = requestAnimationFrame(frame);
+  const raw = (now - lastT) / 1000; lastT = now;
+  const dt = clamp(raw, 0.001, 0.05);
+  try {
+    if (raw < 0.25) adapt(raw, workT);                                    /* before painting, so a change of sharpness never shows an empty canvas */
+    const t0 = performance.now();
+    tick(dt); render();
+    workT = (performance.now() - t0) / 1000;
+    updateHint(dt);
+    uiT -= dt; if (uiT <= 0) { uiT = 0.12; refreshUI(); hostTick(); }
+  } catch (err) {
+    /* one bad frame must never freeze the face: clear any half-finished drawing state and carry on */
+    if (frameErrs++ < 3) console.error(err);
+    faceCanvas.width = faceCanvas.width; fgCanvas.width = fgCanvas.width;
+  }
+}
+function start() { cancelAnimationFrame(raf); running = true; lastT = performance.now(); raf = requestAnimationFrame(frame); }
+function stop() { running = false; cancelAnimationFrame(raf); if (AU.purrG) AU.purrG.gain.value = 0; }   /* nothing keeps running, or purring, behind a hidden tab */
+
+/* ---------- wiring ---------- */
+stage.addEventListener('pointerdown', onDown);
+stage.addEventListener('pointermove', onMove);
+stage.addEventListener('pointerup', onUp);
+stage.addEventListener('pointercancel', onCancel);
+stage.addEventListener('lostpointercapture', onCancel);
+stage.addEventListener('pointerleave', () => { if (!PT.down) PT.hoverT = 99; });
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+for (const el of chipEls) el.addEventListener('click', () => pin(el.dataset.emo));
+$('btnPrev').addEventListener('click', () => { userTouched(); nextChar(-1); });
+$('btnNext').addEventListener('click', () => { userTouched(); nextChar(1); });
+elName.addEventListener('click', () => { userTouched(); setCycle(!CYC.on); });
+for (const el of moveEls) el.addEventListener('click', () => { userTouched(); audioKick(); robotRun(el.dataset.robot); refreshUI(); });
+elJoy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; try { elJoy.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } userTouched(); joySet(e); e.preventDefault(); });
+elJoy.addEventListener('pointermove', (e) => { if (joyId === e.pointerId) joySet(e); });
+elJoy.addEventListener('pointerup', joyEnd); elJoy.addEventListener('pointercancel', joyEnd); elJoy.addEventListener('lostpointercapture', joyEnd);
+const ARROWS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+const keysOff = () => { for (const k in KEYS) KEYS[k] = false; keyDrive(); };
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (app.classList.contains('help')) setHelp(false); else if (app.dataset.sheet && LAY.tabs) setSheet(null); return; }
+  if (EMBED || !(e.key in ARROWS) || e.metaKey || e.ctrlKey || e.altKey || app.classList.contains('help')) return;   /* the browser's own shortcuts stay the browser's */
+  KEYS[e.key] = true; keyDrive(); userTouched(); e.preventDefault();
+});
+window.addEventListener('keyup', (e) => { if (e.key in KEYS) { KEYS[e.key] = false; keyDrive(); } else if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Alt') keysOff(); });
+window.addEventListener('blur', () => { keysOff(); joyEnd(); if (PT.down) { PT.down = false; PT.pendingPoke = null; } });
+$('btnSound').addEventListener('click', (e) => {
+  audioInit(); AU.on = !AU.on && !!AU.ctx; audioKick();
+  e.currentTarget.setAttribute('aria-pressed', String(AU.on)); if (AU.on) sfx('happy');
+});
+$('btnHide').addEventListener('click', (e) => { const c = app.classList.toggle('clean'); e.currentTarget.setAttribute('aria-pressed', String(c)); e.currentTarget.setAttribute('aria-label', c ? 'Show controls' : 'Hide controls'); layout(); });
+btnHelp.addEventListener('click', () => setHelp(!app.classList.contains('help')));
+$('btnCloseIntro').addEventListener('click', () => setHelp(false));
+for (const k in tabEls) tabEls[k].addEventListener('click', () => { userTouched(); setSheet(app.dataset.sheet === k ? null : k); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else resume(); });
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => layout()); ro.observe(app); ro.observe(elPanel); } else window.addEventListener('resize', layout);
+
+(function boot() {
+  S.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  S.flicks = 0; S.stir = 0;
+  loadChar(S.ch); S.enter = 1; layout(); V.cx = LAY.cx; V.cy = LAY.cy; V.fit = LAY.fit;
+  V.scale = V.maxScale; applyFaceSize();                                  /* start sharp; a slow phone steps down within a second */
+  updateAffect(1 / 60); paintChips(); settle(); tick(1 / 60); render(); refreshUI();
+  start();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout).catch(() => {});
+})();
+
+/* a small handle for checking the page from the console */
+window.__faces = {
+  S, RB, PT, V, Z, G, B, RIG, CAM, GEO, LAY, CYC, CHAR_IDS, feel, act, burst, pin, switchChar, nextChar, setCycle, loadChar, robotRun, wake, layout, proj, zoneAt, packFrame, setSheet, setHelp,
+  hold() { stop(); }, go() { start(); }, GOV,
+  sim(sec, step = 1 / 60) { for (let t = 0; t < sec; t += step) tick(step); render(); refreshUI(); },
+};
+
+/* ---------- the face as a part of an app ----------
+   An app puts this page on the phone (a WebView, a WKWebView, or a browser tab) and tells it what the robot is doing.
+   Data flows one way: the host tells the face how the robot moves and what happened to it, and the face shows feeling.
+   Nothing here can move the robot. The only thing the face ever sends back is how it feels. */
+const HOST = { last: '' };
+function hostSay(msg) {
+  try { window.dispatchEvent(new CustomEvent('livingface', { detail: msg })); } catch (_) { /* old browser */ }
+  const s = JSON.stringify(msg);
+  try { if (window.FaceHost && typeof window.FaceHost.onFace === 'function') window.FaceHost.onFace(s); } catch (_) { /* Android bridge absent */ }
+  try { const mh = window.webkit && window.webkit.messageHandlers; if (mh && mh.faceHost) mh.faceHost.postMessage(s); } catch (_) { /* iOS bridge absent */ }
+  try { if (window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ source: 'living-face' }, msg), '*'); } catch (_) { /* not framed */ }
+}
+/* tell the host when the feeling (or its reason) changes; called a few times a second from the frame loop */
+function hostTick() {
+  const reason = S.cause[S.dom] || '', key = S.ch + '|' + S.dom + '|' + reason + '|' + S.asleep;
+  if (key === HOST.last) return;
+  HOST.last = key;
+  hostSay({ type: 'feeling', character: S.ch, name: C().label, feeling: S.dom, reason, asleep: !!S.asleep });
+}
+const hostNum = (x, lo, hi) => { x = +x; return Number.isFinite(x) ? clamp(x, lo, hi) : 0; };
+const HOST_DRIVES = ['curious', 'love', 'angry', 'excited', 'scared', 'happy', 'sad'];
+const HOST_PINS = ['auto', 'curious', 'love', 'angry', 'excited', 'scared', 'tired', 'happy', 'sad', 'zoomies'];
+const HOST_EVENTS = ['bump', 'lift', 'down', 'shake', 'spinStop'];
+window.LivingFace = Object.freeze({
+  version: 2,
+  /* the faces it can show: [{ id: 'meow', name: 'Meowmba' }, ...] */
+  characters() { return CHAR_IDS.map((id) => ({ id, name: CHARS[id].label })); },
+  /* show one: 'meow', 'toto', 'pip', 'clover', 'hoot', 'cinder' or 'zib' */
+  character(ch) { if (!Object.hasOwn(CHARS, ch)) return false; if (S.ch !== ch) switchChar(ch); return true; },
+  /* the next or the previous one in turn */
+  next() { nextChar(1); return true; },
+  previous() { nextChar(-1); return true; },
+  /* take turns: cycle(40) changes face every 40 seconds (5 to 3600), cycle(0) or cycle(false) stays on the one showing.
+     A turn is paused while someone is touching the face. Returns whether it is cycling. */
+  cycle(seconds) { const s = +seconds; return setCycle(Number.isFinite(s) && s > 0, s > 0 ? s : 0); },
+  /* the robot's motion, sent 10 to 30 times a second while it matters. speed in m/s (forward +), turn in rad/s (clockwise
+     seen from above +), roll and pitch in radians (right side down +, nose up +), lift 0 to 1 (1 = picked up off the floor).
+     If nothing arrives for a second the face takes the robot to be still. */
+  robot(m) {
+    if (!m || typeof m !== 'object') return false;
+    RB.ext = { v: hostNum(m.speed, -3, 3), w: hostNum(m.turn, -8, 8), roll: hostNum(m.roll, -1.2, 1.2), pitch: hostNum(m.pitch, -1.2, 1.2), lift: hostNum(m.lift, 0, 1), t: S.t };
+    return true;
+  },
+  /* something that happened to the robot: 'bump' (hit something), 'lift' / 'down' (picked up, put down; also detected from
+     robot().lift), 'shake', 'spinStop' (stopped after spinning round) */
+  event(name) { if (HOST_EVENTS.indexOf(name) < 0) return false; robotEvent(name); return true; },
+  /* nudge a feeling from something real (it heard its name, saw a face, battery low). amount 0 to 1; reason is shown to people */
+  feel(name, amount = 0.5, reason = '') {
+    const a = hostNum(amount, 0, 1), why = String(reason || '').slice(0, 60);
+    if (HOST_DRIVES.indexOf(name) >= 0) { if (S.asleep && a > 0.3) wake('gentle'); feel(name, a, why); touched(); return true; }
+    if (name === 'tired') { S.energy = Math.max(0, S.energy - a * 0.6); return true; }
+    if (name === 'zoomies') { if (!S.asleep) startZoom(false); return true; }
+    return false;
+  },
+  /* hold one feeling ('happy', ...) or give the face back its own moods ('auto') */
+  pin(name) { if (HOST_PINS.indexOf(name) < 0) return false; pin(name); return true; },
+  wake() { wake('gentle'); return true; },
+  sound(on) { if (on) audioInit(); AU.on = !!on && !!AU.ctx; audioKick(); return AU.on; },
+  state() { return { character: S.ch, name: C().label, feeling: S.dom, reason: S.cause[S.dom] || '', asleep: !!S.asleep, energy: +S.energy.toFixed(2), cycling: CYC.on, cycleSeconds: Math.round(CYC.every) }; },
+  /* for trying it without a robot: 'spin', 'bump', 'lift', 'shake', 'zoomies', 'wander' */
+  demo(name) { return ROBOT_SCRIPTS[name] || name === 'wander' ? robotRun(name) : false; },
+});
+/* a page that holds the face in a frame can make the same calls by message: { target: 'living-face', call: 'robot', args: [{...}] }.
+   Only the frame's own parent is listened to, and 'state' is not offered this way (it has nothing to send back to). */
+window.addEventListener('message', (e) => {
+  if (window.parent === window || e.source !== window.parent) return;
+  const d = e.data;
+  if (!d || d.target !== 'living-face' || typeof d.call !== 'string' || d.call === 'state') return;
+  const f = window.LivingFace[d.call];
+  if (typeof f === 'function') { try { f.apply(null, Array.isArray(d.args) ? d.args : []); } catch (_) { /* a bad call changes nothing */ } }
+});
+/* ?ch=toto starts on Toto (any id works); ?cycle=40 takes turns every 40 seconds; ?sound=1 starts with sound (it plays once the person first touches the glass) */
+(function hostBoot() {
+  let q = null;
+  try { q = new URLSearchParams(location.search); } catch (_) { return; }
+  const ch = q.get('ch') || q.get('character');
+  if (Object.hasOwn(CHARS, ch) && ch !== S.ch) { loadChar(ch); S.enter = 1; }
+  const cy = q.get('cycle');
+  if (cy !== null) setCycle(+cy > 0, +cy > 0 ? +cy : 0);
+  if (q.get('sound') === '1') window.LivingFace.sound(true);
+  hostSay({ type: 'ready', version: 2, character: S.ch, characters: window.LivingFace.characters(), cycling: CYC.on });
+})();
+
+})();
+</script>
+</body>
+</html>

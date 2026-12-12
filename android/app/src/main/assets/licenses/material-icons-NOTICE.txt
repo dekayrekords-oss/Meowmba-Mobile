@@ -1,0 +1,4 @@
+Material icons source subset from AndroidX Compose Material 1.7.8.
+Copyright 2025 The Android Open Source Project.
+Licensed under Apache License 2.0. Original source headers retained.
+Pinned source artifact and included files: scripts/material-icon-artifacts.json.

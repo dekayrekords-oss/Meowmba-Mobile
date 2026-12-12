@@ -1,0 +1,31 @@
+{
+  "identifier" : "B2B7111F",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "4000000001",
+      "localizations" : [
+        { "description" : "Unlock Volta and Relay for your companion.", "displayName" : "Robot Faces", "locale" : "en_US" }
+      ],
+      "productID" : "meow_robot_faces",
+      "referenceName" : "Robot Faces",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "4000000002",
+      "localizations" : [
+        { "description" : "Unlock Wisp and Ember Spirit for your companion.", "displayName" : "Spirit Faces", "locale" : "en_US" }
+      ],
+      "productID" : "meow_spirit_faces",
+      "referenceName" : "Spirit Faces",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA" },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}

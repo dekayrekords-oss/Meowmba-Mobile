@@ -1,0 +1,6 @@
+{
+    global:
+        Java_com_example_meowmba_core_agent_Lfm3Native_*;
+    local:
+        *;
+};

@@ -1,0 +1,24 @@
+{
+  "publisher": "litert-community/Qwen3-0.6B",
+  "revision": "a3c5d805ae362dff7f580bc25f2dfb9a5a7eaa76",
+  "file": "qwen3_0_6b_mixed_int4.litertlm",
+  "bytes": 497516544,
+  "sha256": "7900eb4e7362d88c58782c6f9999bb7a129e03544aa98b8f338ea0cc5d8c22c1",
+  "upstream_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "license_url": "https://huggingface.co/Qwen/Qwen3-0.6B/raw/c1899de289a04d12100db370d81485cdf75e47ca/LICENSE",
+  "runtime_tested_in_model_card": "0.13.1",
+  "app_runtime": "0.16.1",
+  "app_inference_verified": true,
+  "validation_context": {
+    "backend": "CPU",
+    "app_runtime": "0.16.1",
+    "app_build_tested": 221,
+    "platform": "Android15/API35 ARM64 disposable emulator,8GiB RAM",
+    "qa_only_boot_flags": [
+      "arm64.nosme",
+      "arm64.nosve"
+    ],
+    "scope": "Fresh default ViewModel and real typed UI,no account/APIkey/network/grants; Paris and arithmetic replies",
+    "physical_device_coverage_verified": false
+  }
+}

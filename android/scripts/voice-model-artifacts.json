@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "pack": "sherpa-onnx-streaming-zipformer-en-2023-06-26",
+  "archiveUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
+  "files": [
+    {
+      "name": "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 259416,
+      "sha256": "abd5e30f3f16fc510605c6029dba33f10e4386bd75c5bdc30cf94076864db10d"
+    },
+    {
+      "name": "tokens.txt",
+      "bytes": 5048,
+      "sha256": "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb"
+    },
+    {
+      "name": "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 540688,
+      "sha256": "780c63ee94c7cfa314211172e5d09b406c0da2beab5c40ea2f54cc95670b76a5"
+    },
+    {
+      "name": "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+      "bytes": 70108816,
+      "sha256": "5022b2eca5b19d1bc104fcf33e26bc32604b7df553cd2e1f62e31dc7b05e9c87"
+    }
+  ],
+  "archiveBytes": 310414022,
+  "archiveSha256": "639e25b578e9e997131402199419c13a941f8e4e198e2da1ce57dbf5cf401282"
+}

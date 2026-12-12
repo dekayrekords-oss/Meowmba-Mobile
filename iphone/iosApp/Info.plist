@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Meowmba</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!--
+	  The app uses only standard TLS (HTTPS to user-configured providers);
+	  no proprietary or non-exempt encryption, so no export filing is needed.
+	-->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Meowmba uses the microphone for voice input — talking to your companion and voice commands.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Meowmba uses speech recognition to transcribe your voice input.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Meowmba uses the camera for visual-awareness features, such as attention cues for the avatar.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Meowmba uses your approximate location to show the local weather. You can type a city instead.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Meowmba adds events you ask for and shows what's next in Flow.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Meowmba adds events you ask for and shows what's next in Flow.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Meowmba creates reminders when you ask it to remind you.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Meowmba creates reminders when you ask it to remind you.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Meowmba connects to model servers on your local network (such as Ollama or llama.cpp) when you configure a LAN endpoint.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Meow's stereo shows the song playing in Music, with play, pause and next. Titles are read only while the Desk is on screen.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.meowmba.multi.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>meowmba</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+		<string>message</string>
+		<string>maps</string>
+		<string>calshow</string>
+		<string>photos-redirect</string>
+		<string>music</string>
+		<string>mobilenotes</string>
+		<string>x-apple-reminderkit</string>
+		<string>facetime</string>
+		<string>itms-apps</string>
+		<string>podcasts</string>
+		<string>ibooks</string>
+		<string>shareddocuments</string>
+		<string>shortcuts</string>
+		<string>app-settings</string>
+		<string>whatsapp</string>
+		<string>spotify</string>
+		<string>youtube</string>
+		<string>instagram</string>
+		<string>fb</string>
+		<string>fb-messenger</string>
+		<string>twitter</string>
+		<string>tiktok</string>
+		<string>snapchat</string>
+		<string>reddit</string>
+		<string>googlegmail</string>
+		<string>comgooglemaps</string>
+		<string>googlechrome</string>
+		<string>googledrive</string>
+		<string>googlephotos</string>
+		<string>slack</string>
+		<string>zoomus</string>
+		<string>msteams</string>
+		<string>ms-outlook</string>
+		<string>discord</string>
+		<string>tg</string>
+		<string>sgnl</string>
+		<string>nflx</string>
+		<string>twitch</string>
+		<string>uber</string>
+		<string>lyft</string>
+		<string>waze</string>
+		<string>venmo</string>
+		<string>paypal</string>
+		<string>com.amazon.mobile.shopping</string>
+		<string>linkedin</string>
+		<string>pinterest</string>
+		<string>notion</string>
+		<string>chatgpt</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!--
+	  App Transport Security. The app can be pointed at a self-hosted
+	  llama.cpp / vLLM / Ollama server over plain HTTP, which ATS blocks by
+	  default. NSAllowsLocalNetworking exempts unqualified hostnames,
+	  *.local and link-local addresses.
+
+	  NOTE: it does NOT cover bare RFC 1918 addresses such as
+	  http://192.0.2.15:8080 — that still needs HTTPS, or an explicit
+	  NSExceptionDomains entry for that host. This mirrors the Android side's
+	  CleartextPolicy (LAN-only HTTP) rather than allowing arbitrary loads
+	  everywhere.
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

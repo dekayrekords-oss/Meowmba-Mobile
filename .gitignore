@@ -1,0 +1,37 @@
+# Local configuration, identities, and credentials
+.env
+.env.*
+local.properties
+key.properties
+signing.properties
+secrets.properties
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.p12
+*.pem
+*.key
+*.keystore
+*.jks
+*.mobileprovision
+*.cer
+*.xcuserstate
+xcuserdata/
+# Builds and device state
+.gradle/
+.kotlin/
+.idea/
+.cxx/
+build/
+DerivedData/
+*.ipa
+*.aab
+*.apk
+*.log
+*.db
+*.sqlite*
+*.gguf
+*.safetensors
+__pycache__/
+.venv/
+.DS_Store
